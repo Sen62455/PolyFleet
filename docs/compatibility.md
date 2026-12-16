@@ -12,6 +12,11 @@ Native CI performs clean-host installation and backup/restore drills on Ubuntu
 24.04 and Debian. Other systemd distributions may work but are not release
 gates. The bootstrap installer intentionally rejects unsupported distributions.
 
+Native Agent installation with the managed Reality core has also been verified
+on Ubuntu 26.04 `amd64`: service activation, desired-state convergence, host
+telemetry, user accounting, and a Mihomo client connection. This deployment
+check does not extend the clean-host CI matrix or the bootstrap OS policy.
+
 The Docker image contains only PolyFleet Server. Agent containers are unsupported
 because safe operation requires local systemd, core configuration paths, and a
 root-owned Unix socket helper.
