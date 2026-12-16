@@ -114,16 +114,16 @@ function syncState(user: UserRecord): { label: string; state: string } {
             </span>
           </td>
           <td class="action-cell" @click.stop @keydown.stop>
-            <n-dropdown trigger="click" :options="options" @select="choose($event, user)">
-              <hint-tooltip trigger="hover">
-                <template #trigger>
+            <hint-tooltip trigger="hover">
+              <template #trigger>
+                <n-dropdown trigger="click" :options="options" @select="choose($event, user)">
                   <n-button quaternary circle :aria-label="`${user.username} 操作`">
                     <template #icon><n-icon><more-horizontal /></n-icon></template>
                   </n-button>
-                </template>
-                操作
-              </hint-tooltip>
-            </n-dropdown>
+                </n-dropdown>
+              </template>
+              操作
+            </hint-tooltip>
           </td>
         </tr>
       </tbody>
