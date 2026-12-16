@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const realityBuildVersion = "1.13.18-hyfleet-utls1.8.7-api2"
+const realityBuildVersion = "1.14.9-hyfleet-api3"
 
 func TestSingBoxRealitySupplyChainContract(t *testing.T) {
 	repositoryRoot := filepath.Clean("..")
@@ -30,9 +30,9 @@ func TestSingBoxRealitySupplyChainContract(t *testing.T) {
 	service := read("deploy/systemd/hyfleet-sing-box-reality.service")
 
 	for _, required := range []string{
-		`sing_box_commit="45ca32dcb966f07f97fc888fe8586e359dbe8405"`,
-		`go_toolchain="go1.26.5"`,
-		`utls_version="v1.8.7"`,
+		`sing_box_commit="45705f2fd5aaece9b64ee55802b5ec04e658c6a0"`,
+		`go_toolchain="go1.26.12"`,
+		`utls_version="v1.9.0-alpha.1"`,
 		`-buildvcs=false`,
 		`-tags with_utls`,
 		`-p 1`,
@@ -96,8 +96,8 @@ func TestSingBoxRealitySupplyChainContract(t *testing.T) {
 		}
 	}
 	for _, digest := range []string{
-		"17b2fac82abaaf51c50632f21bb64412afe899868c3c44500c3274d189134928",
-		"46e52d1ccde00ef5cde7415fb01c1b103720d394d858b559ab297f07a16bbd8c",
+		"dbe217747adbde336a2eec43345506e67bbe9dc02750ea3fcd69452cb0d0a110",
+		"a003ae8378e5f304c481c7fe558a4dae2f504b69b661cc7a6c01f0ce41a041f4",
 	} {
 		if !strings.Contains(helper, digest) {
 			t.Errorf("helper does not pin Reality binary digest %s", digest)
@@ -106,6 +106,9 @@ func TestSingBoxRealitySupplyChainContract(t *testing.T) {
 	for _, upgradeInput := range []string{
 		`reality_sing_box_legacy_version="1.13.18-hyfleet-utls1.8.7"`,
 		`reality_sing_box_api1_version="1.13.18-hyfleet-utls1.8.7-api1"`,
+		`reality_sing_box_api2_version="1.13.18-hyfleet-utls1.8.7-api2"`,
+		"17b2fac82abaaf51c50632f21bb64412afe899868c3c44500c3274d189134928",
+		"46e52d1ccde00ef5cde7415fb01c1b103720d394d858b559ab297f07a16bbd8c",
 		"759f7a7acfdd32517851ec3b68fb19bc211a41c5d40b2610b7693b2a41b55f33",
 		"2483f6f8c8f2ad91db7278ed09b4c0f505074f39ab9a3d4843b87cf93261498f",
 		"a99679a7ebc4e4f4b21af5aa5db23eb3149c3abfdbde516d97718ce3920586d7",

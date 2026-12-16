@@ -16,7 +16,7 @@ $packageName = "polyfleet-$Version-linux-$Architecture"
 $bundlePath = Join-Path $releaseRoot $packageName
 $archivePath = Join-Path $releaseRoot "$packageName.tar.gz"
 $archiveChecksumPath = "$archivePath.sha256"
-$realityBuildVersion = "1.13.18-hyfleet-utls1.8.7-api2"
+$realityBuildVersion = "1.14.9-hyfleet-api3"
 $realityBinaryPath = Join-Path `
     (Join-Path (Join-Path $repositoryRoot ".codex-lab-build") "sing-box-reality") `
     "sing-box-$realityBuildVersion-linux-$Architecture"

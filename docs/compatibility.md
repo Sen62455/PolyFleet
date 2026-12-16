@@ -23,7 +23,7 @@ root-owned Unix socket helper.
 | Native Hysteria2 | Hysteria2 v2 HTTP auth and traffic APIs | Managed | Managed |
 | S-UI | S-UI v1.5.3 through versions below v1.6.0, `/apiv2` | Explicit adoption | Managed after adoption |
 | Standalone sing-box | `sing-box.service`, fixed file or directory configuration | Observation only | Not yet managed |
-| VLESS Reality | Pinned compatibility sing-box `1.13.18-hyfleet-utls1.8.7-api2`, direct TCP, Reality, `xtls-rprx-vision` | Managed | Subscription, per-user traffic, active connections, quotas, and targeted disconnect managed |
+| VLESS Reality | Pinned compatibility sing-box `1.14.9-hyfleet-api3`, direct TCP, Reality, `xtls-rprx-vision` | Managed | Subscription, per-user traffic, active connections, quotas, and targeted disconnect managed |
 
 Standalone sing-box supports core status, restart, bounded logs, alerts, and
 node-local configuration backup. A configured directory may contain at most 512
@@ -32,23 +32,28 @@ of uncompressed data. Symbolic links and special files are rejected.
 
 The VLESS Reality adapter is supported from PolyFleet `v1.3.0`. Its data-plane
 contract is pinned to the regular executable `/usr/bin/sing-box`, version
-`1.13.18-hyfleet-utls1.8.7-api2`, the unit
+`1.14.9-hyfleet-api3`, the unit
 `hyfleet-sing-box-reality.service`, the generated configuration
 `/etc/sing-box/hyfleet-reality.json`, and the root-only identity
 `/var/lib/hyfleet-agent-ops/reality-hyfleet-sing-box-reality.json`. The
 PolyFleet release ships the exact binary, and the installer verifies the
 host-architecture SHA-256 from `deploy/sing-box-reality.sha256`, root ownership,
-ELF architecture, and the exact version line. Official sing-box `1.13.18` and
+ELF architecture, and the exact version line. Official sing-box `1.14.9` and
 all other builds fail installation and configuration apply closed.
 
-The accepted binary is built from sing-box commit
-`45ca32dcb966f07f97fc888fe8586e359dbe8405`, changing only the selected
-`github.com/metacubex/utls` module from `v1.8.4` to `v1.8.7`. This contains the
-upstream Reality server buffer correction needed by the tested handshake target.
-`scripts/build-sing-box-reality.sh` pins Go `1.26.5`, the dependency checksums,
-build tags, linker version, and both Linux architectures. Identical inputs can
-therefore be independently checked against the committed hashes; this is not a
-claim that different Go releases produce byte-identical binaries.
+The accepted binary is built from stable sing-box `1.14.9`, commit
+`45705f2fd5aaece9b64ee55802b5ec04e658c6a0`, with its upstream dependency graph
+unchanged (including `github.com/metacubex/utls v1.9.0-alpha.1`). The reviewed
+`deploy/sing-box-hyfleet-api.patch` adds only the authenticated loopback user
+accounting/disconnect API and its counters. It uses the upstream atomic counter
+path for TCP/UDP and retains cumulative totals after connections close.
+`scripts/build-sing-box-reality.sh` pins Go `1.26.12`, dependency checksums,
+build tags, linker version, and both Linux architectures.
+
+Upgrade the Agent, operations helper, and bundled core together with
+`deploy/update-component.sh`; replacing only the core is deliberately rejected.
+The updater accepts the pinned `1.13.18-hyfleet-utls1.8.7-api2` binary as an
+upgrade input and keeps the existing Reality identity and rollback backup.
 
 This profile manages one VLESS inbound over direct TCP with Reality and fixed
 flow `xtls-rprx-vision`. It supports managed users, subscriptions, bidirectional

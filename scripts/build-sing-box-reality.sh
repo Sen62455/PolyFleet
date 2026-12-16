@@ -6,11 +6,11 @@ repository_root="$(cd -- "${script_dir}/.." && pwd)"
 manifest_path="${repository_root}/deploy/sing-box-reality.sha256"
 
 sing_box_repository="https://github.com/SagerNet/sing-box.git"
-sing_box_commit="45ca32dcb966f07f97fc888fe8586e359dbe8405"
-sing_box_version="1.13.18-hyfleet-utls1.8.7-api2"
-go_toolchain="go1.26.5"
-utls_version="v1.8.7"
-utls_sum="h1:Cp+yWkNTFkSihETgGWq34hlVFds5HpYWVOR1xovUVTs="
+sing_box_commit="45705f2fd5aaece9b64ee55802b5ec04e658c6a0"
+sing_box_version="1.14.9-hyfleet-api3"
+go_toolchain="go1.26.12"
+utls_version="v1.9.0-alpha.1"
+utls_sum="h1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM="
 utls_go_mod_sum="h1:kncGGVhFaoGn5M3pFe3SXhZCzsbCJayNOH4UEqTKTko="
 
 output_dir="${repository_root}/.codex-lab-build/sing-box-reality"
@@ -91,22 +91,23 @@ git -C "${source_dir}" checkout --quiet --detach FETCH_HEAD
 
 (
   cd -- "${source_dir}"
-  go mod edit -require="github.com/metacubex/utls@${utls_version}"
+  # Keep the stable upstream dependency graph unchanged.
   go mod download "github.com/metacubex/utls@${utls_version}"
 
   git apply --unidiff-zero --whitespace=error-all \
     "${repository_root}/deploy/sing-box-hyfleet-api.patch"
 
-  [[ "$(git diff --numstat -- go.mod)" == $'1\t1\tgo.mod' &&
-    "$(git diff --numstat -- go.sum)" == $'2\t0\tgo.sum' ]] ||
-    fail "the dependency update does not match the reviewed go.mod/go.sum line counts"
+  git diff --quiet -- go.mod go.sum ||
+    fail "the pinned upstream dependency graph was modified"
   changed_file_count=0
   while IFS= read -r status_line; do
     case "${status_line}" in
-      " M go.mod"|" M go.sum"|" M option/experimental.go"|\
+      " M option/experimental.go"|\
       " M experimental/clashapi/server.go"|\
-      " M experimental/clashapi/trafficontrol/manager.go"|\
-      " M experimental/clashapi/trafficontrol/tracker.go"|\
+      " M common/trafficcontrol/manager.go"|\
+      " M common/trafficcontrol/tracker.go"|\
+      "?? common/trafficcontrol/hyfleet.go"|\
+      "?? common/trafficcontrol/hyfleet_test.go"|\
       "?? experimental/clashapi/hyfleet.go")
         ((changed_file_count += 1))
         ;;
@@ -163,7 +164,7 @@ git -C "${source_dir}" checkout --quiet --detach FETCH_HEAD
       fail "${artifact} has an unexpected main package"
     [[ "${build_info}" == *$'\tmod\tgithub.com/sagernet/sing-box\t(devel)'* ]] ||
       fail "${artifact} has an unexpected main module"
-    [[ "${build_info}" == *$'\tdep\tgithub.com/metacubex/utls\tv1.8.7\th1:Cp+yWkNTFkSihETgGWq34hlVFds5HpYWVOR1xovUVTs='* ]] ||
+    [[ "${build_info}" == *$'\tdep\tgithub.com/metacubex/utls\tv1.9.0-alpha.1\th1:0tE4Pi5eoGnhEvS+ZZvVhEpZh5Ugo2nDQM+69g4SFaM='* ]] ||
       fail "${artifact} does not contain the reviewed uTLS dependency"
     [[ "${build_info}" == *$'\tbuild\tCGO_ENABLED=0'* &&
       "${build_info}" == *$'\tbuild\tGOOS=linux'* &&

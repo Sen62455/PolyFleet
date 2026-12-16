@@ -17,7 +17,7 @@ reality_core_config="/etc/sing-box/hyfleet-reality.json"
 reality_binary="/usr/bin/sing-box"
 reality_identity="/var/lib/hyfleet-agent-ops/reality-hyfleet-sing-box-reality.json"
 reality_applied="/var/lib/hyfleet-agent-ops/reality-hyfleet-sing-box-reality-applied.json"
-reality_sing_box_version="1.13.18-hyfleet-utls1.8.7-api2"
+reality_sing_box_version="1.14.9-hyfleet-api3"
 
 server_url=""
 node_name=""
@@ -57,7 +57,7 @@ Options:
 The vless-reality adapter uses fixed service, config, binary, and identity
 paths. --service-unit and --core-config-path may only repeat those fixed values.
 The installer does not fetch sing-box separately. The release contains the pinned
-1.13.18-hyfleet-utls1.8.7-api2 build and its checksum manifest.
+1.14.9-hyfleet-api3 build and its checksum manifest.
 EOF
 }
 

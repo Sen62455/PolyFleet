@@ -1,6 +1,212 @@
+diff --git a/common/trafficcontrol/hyfleet.go b/common/trafficcontrol/hyfleet.go
+new file mode 100644
+index 0000000..b11e576
+--- /dev/null
++++ b/common/trafficcontrol/hyfleet.go
+@@ -0,0 +1,82 @@
++package trafficcontrol
++
++import (
++	"github.com/gofrs/uuid/v5"
++	"sort"
++	"sync/atomic"
++)
++
++type hyFleetUserCounters struct {
++	upload      atomic.Int64
++	download    atomic.Int64
++	connections atomic.Int64
++}
++
++type UserSnapshot struct {
++	User        string `json:"user"`
++	Upload      int64  `json:"upload"`
++	Download    int64  `json:"download"`
++	Connections int64  `json:"connections"`
++}
++
++func (m *Manager) hyFleetUser(name string) *hyFleetUserCounters {
++	if name == "" {
++		return nil
++	}
++	m.usersAccess.Lock()
++	defer m.usersAccess.Unlock()
++	if m.users == nil {
++		m.users = make(map[string]*hyFleetUserCounters)
++	}
++	user := m.users[name]
++	if user == nil {
++		user = new(hyFleetUserCounters)
++		m.users[name] = user
++	}
++	return user
++}
++
++// Attach cumulative user counters to the same atomic accounting path as upstream.
++// Closing or evicting a connection must never discard billable bytes.
++func (m *Manager) hyFleetCounters(name string, upload, download *atomic.Int64) ([]*atomic.Int64, []*atomic.Int64) {
++	uploads, downloads := []*atomic.Int64{upload}, []*atomic.Int64{download}
++	if user := m.hyFleetUser(name); user != nil {
++		uploads = append(uploads, &user.upload)
++		downloads = append(downloads, &user.download)
++	}
++	return uploads, downloads
++}
++
++func (m *Manager) UserSnapshots() []UserSnapshot {
++	m.usersAccess.Lock()
++	defer m.usersAccess.Unlock()
++	result := make([]UserSnapshot, 0, len(m.users))
++	for name, user := range m.users {
++		result = append(result, UserSnapshot{name, user.upload.Load(), user.download.Load(), user.connections.Load()})
++	}
++	sort.Slice(result, func(i, j int) bool { return result[i].User < result[j].User })
++	return result
++}
++
++func (m *Manager) UserCounterEpoch() string {
++	m.usersAccess.Lock()
++	defer m.usersAccess.Unlock()
++	if m.userCounterEpoch == "" {
++		m.userCounterEpoch = uuid.Must(uuid.NewV4()).String()
++	}
++	return m.userCounterEpoch
++}
++
++func (m *Manager) CloseUser(user string) int {
++	connections := make([]Tracker, 0)
++	m.connections.Range(func(_ uuid.UUID, tracker Tracker) bool {
++		if tracker.Metadata().Metadata.User == user {
++			connections = append(connections, tracker)
++		}
++		return true
++	})
++	for _, connection := range connections {
++		_ = connection.Close()
++	}
++	return len(connections)
++}
+diff --git a/common/trafficcontrol/hyfleet_test.go b/common/trafficcontrol/hyfleet_test.go
+new file mode 100644
+index 0000000..72fa346
+--- /dev/null
++++ b/common/trafficcontrol/hyfleet_test.go
+@@ -0,0 +1,70 @@
++package trafficcontrol
++
++import (
++	"context"
++	"io"
++	"net"
++	"testing"
++	"time"
++
++	"github.com/sagernet/sing-box/adapter"
++)
++
++type hyFleetTestOutbound struct{ adapter.Outbound }
++
++func (hyFleetTestOutbound) Tag() string  { return "direct" }
++func (hyFleetTestOutbound) Type() string { return "direct" }
++
++func TestHyFleetAccountingAndTargetedClose(t *testing.T) {
++	manager := NewManager()
++	const alice = "64de6834-35c7-41c8-b0df-a44895341932"
++	const bob = "98264734-d3d2-4774-8a23-a61774b7a65e"
++	connect := func(user string) (net.Conn, net.Conn) {
++		client, peer := net.Pipe()
++		t.Cleanup(func() { _ = client.Close(); _ = peer.Close() })
++		_ = client.SetDeadline(time.Now().Add(5 * time.Second))
++		_ = peer.SetDeadline(time.Now().Add(5 * time.Second))
++		metadata := adapter.InboundContext{User: user, OutboundChain: []adapter.Outbound{hyFleetTestOutbound{}}}
++		tracked := manager.RoutedConnection(context.Background(), client, metadata, nil, nil)
++		t.Cleanup(func() { _ = tracked.Close() })
++		return tracked, peer
++	}
++	first, peer := connect(alice)
++	_, _ = connect(bob)
++	done := make(chan error, 1)
++	go func() { _, err := peer.Write([]byte("upload")); done <- err }()
++	if _, err := io.ReadFull(first, make([]byte, 6)); err != nil {
++		t.Fatal(err)
++	}
++	if err := <-done; err != nil {
++		t.Fatal(err)
++	}
++	go func() { _, err := io.ReadFull(peer, make([]byte, 8)); done <- err }()
++	if _, err := first.Write([]byte("download")); err != nil {
++		t.Fatal(err)
++	}
++	if err := <-done; err != nil {
++		t.Fatal(err)
++	}
++	check := func(aliceConnections int64) {
++		t.Helper()
++		users := manager.UserSnapshots()
++		if len(users) != 2 || users[0] != (UserSnapshot{alice, 6, 8, aliceConnections}) || users[1] != (UserSnapshot{bob, 0, 0, 1}) {
++			t.Fatalf("unexpected counters: %+v", users)
++		}
++	}
++	check(1)
++	epoch := manager.UserCounterEpoch()
++	if closed := manager.CloseUser(alice); closed != 1 {
++		t.Fatalf("closed %d, want 1", closed)
++	}
++	_ = first.Close()
++	manager.Clear()
++	check(0)
++	if manager.UserCounterEpoch() != epoch {
++		t.Fatal("history cleanup reset the accounting epoch")
++	}
++	if manager.CloseUser(alice) != 0 {
++		t.Fatal("closed an unrelated connection")
++	}
++}
+diff --git a/common/trafficcontrol/manager.go b/common/trafficcontrol/manager.go
+index 5e938cf..aac7b81 100644
+--- a/common/trafficcontrol/manager.go
++++ b/common/trafficcontrol/manager.go
+@@ -37,0 +38,3 @@ type Manager struct {
++	usersAccess             sync.Mutex
++	users                   map[string]*hyFleetUserCounters
++	userCounterEpoch        string
+@@ -80,0 +84,3 @@ func (m *Manager) join(tracker Tracker) {
++	if user := m.hyFleetUser(metadata.Metadata.User); user != nil {
++		user.connections.Add(1)
++	}
+@@ -97,0 +104,3 @@ func (m *Manager) leave(tracker Tracker) {
++	if user := m.hyFleetUser(metadata.Metadata.User); user != nil {
++		user.connections.Add(-1)
++	}
+diff --git a/common/trafficcontrol/tracker.go b/common/trafficcontrol/tracker.go
+index 1a38908..5078d98 100644
+--- a/common/trafficcontrol/tracker.go
++++ b/common/trafficcontrol/tracker.go
+@@ -39,0 +40 @@ func (m *Manager) RoutedConnection(ctx context.Context, conn net.Conn, metadata
++	uploadCounters, downloadCounters := m.hyFleetCounters(metadata.User, upload, download)
+@@ -41 +42 @@ func (m *Manager) RoutedConnection(ctx context.Context, conn net.Conn, metadata
+-		ExtendedConn: bufio.NewInt64CounterConn(conn, []*atomic.Int64{upload}, []*atomic.Int64{download}),
++		ExtendedConn: bufio.NewInt64CounterConn(conn, uploadCounters, downloadCounters),
+@@ -51,0 +53 @@ func (m *Manager) RoutedPacketConnection(ctx context.Context, conn N.PacketConn,
++	uploadCounters, downloadCounters := m.hyFleetCounters(metadata.User, upload, download)
+@@ -53 +55 @@ func (m *Manager) RoutedPacketConnection(ctx context.Context, conn N.PacketConn,
+-		PacketConn: bufio.NewInt64CounterPacketConn(conn, []*atomic.Int64{upload}, nil, []*atomic.Int64{download}, nil),
++		PacketConn: bufio.NewInt64CounterPacketConn(conn, uploadCounters, nil, downloadCounters, nil),
+@@ -62,0 +65 @@ func (m *Manager) RoutedFlow(ctx context.Context, metadata adapter.InboundContex
++		user:     m.hyFleetUser(metadata.User),
+@@ -118,0 +122 @@ type flowTracker struct {
++	user     *hyFleetUserCounters
+@@ -134,0 +139,3 @@ func (t *flowTracker) CountForward(n int) {
++	if t.user != nil {
++		t.user.upload.Add(int64(n))
++	}
+@@ -138,0 +146,3 @@ func (t *flowTracker) CountReverse(n int) {
++	if t.user != nil {
++		t.user.download.Add(int64(n))
++	}
 diff --git a/experimental/clashapi/hyfleet.go b/experimental/clashapi/hyfleet.go
 new file mode 100644
-index 0000000..40c20bf
+index 0000000..cce19c7
 --- /dev/null
 +++ b/experimental/clashapi/hyfleet.go
 @@ -0,0 +1,32 @@
@@ -9,14 +215,14 @@ index 0000000..40c20bf
 +import (
 +	"net/http"
 +
-+	"github.com/sagernet/sing-box/experimental/clashapi/trafficontrol"
++	"github.com/sagernet/sing-box/common/trafficcontrol"
 +
 +	"github.com/go-chi/chi/v5"
 +	"github.com/go-chi/render"
 +	"github.com/gofrs/uuid/v5"
 +)
 +
-+func hyFleetRouter(trafficManager *trafficontrol.Manager) http.Handler {
++func hyFleetRouter(trafficManager *trafficcontrol.Manager) http.Handler {
 +	router := chi.NewRouter()
 +	router.Get("/users", func(writer http.ResponseWriter, request *http.Request) {
 +		render.JSON(writer, request, map[string]any{
@@ -37,10 +243,10 @@ index 0000000..40c20bf
 +	return router
 +}
 diff --git a/experimental/clashapi/server.go b/experimental/clashapi/server.go
-index 950dca0..012e6e5 100644
+index a8c99af..6fec5bf 100644
 --- a/experimental/clashapi/server.go
 +++ b/experimental/clashapi/server.go
-@@ -103,3 +103,13 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
+@@ -102,3 +102,13 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
 -	allowedOrigins := options.AccessControlAllowOrigin
 -	if len(allowedOrigins) == 0 {
 -		allowedOrigins = []string{"*"}
@@ -57,7 +263,7 @@ index 950dca0..012e6e5 100644
 +			MaxAge:              300,
 +		})
 +		chiRouter.Use(cors.Handler)
-@@ -107,8 +116,0 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
+@@ -106,8 +115,0 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
 -	cors := cors.New(cors.Options{
 -		AllowedOrigins:      allowedOrigins,
 -		AllowedMethods:      []string{"GET", "POST", "PUT", "PATCH", "DELETE"},
@@ -66,125 +272,14 @@ index 950dca0..012e6e5 100644
 -		MaxAge:              300,
 -	})
 -	chiRouter.Use(cors.Handler)
-@@ -116,0 +119,4 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
+@@ -115,0 +118,4 @@ func NewServer(ctx context.Context, logFactory log.ObservableFactory, options op
 +		if options.HyFleetOnly {
 +			r.Mount("/hyfleet/v1", hyFleetRouter(trafficManager))
 +			return
 +		}
-diff --git a/experimental/clashapi/trafficontrol/manager.go b/experimental/clashapi/trafficontrol/manager.go
-index 6763436..d810ca1 100644
---- a/experimental/clashapi/trafficontrol/manager.go
-+++ b/experimental/clashapi/trafficontrol/manager.go
-@@ -4,0 +5 @@ import (
-+	"sort"
-@@ -42,0 +44,3 @@ type Manager struct {
-+	usersAccess             sync.Mutex
-+	userCounterEpoch        string
-+	users                   map[string]*UserSnapshot
-@@ -49,0 +54,7 @@ type Manager struct {
-+type UserSnapshot struct {
-+	User        string `json:"user"`
-+	Upload      int64  `json:"upload"`
-+	Download    int64  `json:"download"`
-+	Connections int64  `json:"connections"`
-+}
-+
-@@ -60,0 +72,6 @@ func (m *Manager) Join(c Tracker) {
-+	if metadata.Metadata.User != "" {
-+		m.usersAccess.Lock()
-+		user := m.loadOrCreateUser(metadata.Metadata.User)
-+		user.Connections++
-+		m.usersAccess.Unlock()
-+	}
-@@ -73,0 +91,8 @@ func (m *Manager) Leave(c Tracker) {
-+		if metadata.Metadata.User != "" {
-+			m.usersAccess.Lock()
-+			user := m.loadOrCreateUser(metadata.Metadata.User)
-+			if user.Connections > 0 {
-+				user.Connections--
-+			}
-+			m.usersAccess.Unlock()
-+		}
-@@ -93,0 +119,64 @@ func (m *Manager) Leave(c Tracker) {
-+func (m *Manager) PushUserUploaded(user string, size int64) {
-+	if user == "" || size <= 0 {
-+		return
-+	}
-+	m.usersAccess.Lock()
-+	m.loadOrCreateUser(user).Upload += size
-+	m.usersAccess.Unlock()
-+}
-+
-+func (m *Manager) PushUserDownloaded(user string, size int64) {
-+	if user == "" || size <= 0 {
-+		return
-+	}
-+	m.usersAccess.Lock()
-+	m.loadOrCreateUser(user).Download += size
-+	m.usersAccess.Unlock()
-+}
-+
-+func (m *Manager) UserSnapshots() []UserSnapshot {
-+	m.usersAccess.Lock()
-+	result := make([]UserSnapshot, 0, len(m.users))
-+	for _, user := range m.users {
-+		result = append(result, *user)
-+	}
-+	m.usersAccess.Unlock()
-+	sort.Slice(result, func(i, j int) bool { return result[i].User < result[j].User })
-+	return result
-+}
-+
-+func (m *Manager) UserCounterEpoch() string {
-+	m.usersAccess.Lock()
-+	defer m.usersAccess.Unlock()
-+	if m.userCounterEpoch == "" {
-+		m.userCounterEpoch = uuid.Must(uuid.NewV4()).String()
-+	}
-+	return m.userCounterEpoch
-+}
-+
-+func (m *Manager) CloseUser(user string) int {
-+	connections := make([]Tracker, 0)
-+	m.connections.Range(func(_ uuid.UUID, value Tracker) bool {
-+		if value.Metadata().Metadata.User == user {
-+			connections = append(connections, value)
-+		}
-+		return true
-+	})
-+	for _, connection := range connections {
-+		_ = connection.Close()
-+	}
-+	return len(connections)
-+}
-+
-+func (m *Manager) loadOrCreateUser(name string) *UserSnapshot {
-+	if m.users == nil {
-+		m.users = make(map[string]*UserSnapshot)
-+	}
-+	user := m.users[name]
-+	if user == nil {
-+		user = &UserSnapshot{User: name}
-+		m.users[name] = user
-+	}
-+	return user
-+}
-+
-diff --git a/experimental/clashapi/trafficontrol/tracker.go b/experimental/clashapi/trafficontrol/tracker.go
-index f001b77..bdb57ea 100644
---- a/experimental/clashapi/trafficontrol/tracker.go
-+++ b/experimental/clashapi/trafficontrol/tracker.go
-@@ -153,0 +154 @@ func NewTCPTracker(conn net.Conn, manager *Manager, metadata adapter.InboundCont
-+			manager.PushUserUploaded(metadata.User, n)
-@@ -156,0 +158 @@ func NewTCPTracker(conn net.Conn, manager *Manager, metadata adapter.InboundCont
-+			manager.PushUserDownloaded(metadata.User, n)
-@@ -234,0 +237 @@ func NewUDPTracker(conn N.PacketConn, manager *Manager, metadata adapter.Inbound
-+			manager.PushUserUploaded(metadata.User, n)
-@@ -237,0 +241 @@ func NewUDPTracker(conn N.PacketConn, manager *Manager, metadata adapter.Inbound
-+			manager.PushUserDownloaded(metadata.User, n)
 diff --git a/option/experimental.go b/option/experimental.go
-index bf0df9e..b12cdb2 100644
+index 5cf6f51..b672129 100644
 --- a/option/experimental.go
 +++ b/option/experimental.go
-@@ -30,0 +31 @@ type ClashAPIOptions struct {
+@@ -22,0 +23 @@ type ClashAPIOptions struct {
 +	HyFleetOnly                      bool                       `json:"hyfleet_only,omitempty"`

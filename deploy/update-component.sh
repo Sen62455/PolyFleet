@@ -27,9 +27,10 @@ reality_core_config="/etc/sing-box/hyfleet-reality.json"
 reality_identity="/var/lib/hyfleet-agent-ops/reality-hyfleet-sing-box-reality.json"
 reality_applied="/var/lib/hyfleet-agent-ops/reality-hyfleet-sing-box-reality-applied.json"
 reality_api_url="http://127.0.0.1:18083"
-reality_sing_box_version="1.13.18-hyfleet-utls1.8.7-api2"
+reality_sing_box_version="1.14.9-hyfleet-api3"
 reality_sing_box_legacy_version="1.13.18-hyfleet-utls1.8.7"
 reality_sing_box_api1_version="1.13.18-hyfleet-utls1.8.7-api1"
+reality_sing_box_api2_version="1.13.18-hyfleet-utls1.8.7-api2"
 
 fail() {
   printf 'ERROR: %s\n' "$*" >&2
@@ -278,10 +279,12 @@ if [[ "${component}" == "agent" ]]; then
       amd64)
         legacy_reality_hash="759f7a7acfdd32517851ec3b68fb19bc211a41c5d40b2610b7693b2a41b55f33"
         api1_reality_hash="a99679a7ebc4e4f4b21af5aa5db23eb3149c3abfdbde516d97718ce3920586d7"
+        api2_reality_hash="17b2fac82abaaf51c50632f21bb64412afe899868c3c44500c3274d189134928"
         ;;
       arm64)
         legacy_reality_hash="2483f6f8c8f2ad91db7278ed09b4c0f505074f39ab9a3d4843b87cf93261498f"
         api1_reality_hash="52f3c8a71317b51996c3d0f3a42f3ffdea747352a8655d848415bad3c8253f0c"
+        api2_reality_hash="46e52d1ccde00ef5cde7415fb01c1b103720d394d858b559ab297f07a16bbd8c"
         ;;
     esac
     expected_reality_hash="$(awk -v artifact="${reality_artifact}" '
@@ -348,6 +351,7 @@ if [[ "${component}" == "agent" ]]; then
       "${expected_reality_hash}") expected_installed_reality_version="${reality_sing_box_version}" ;;
       "${legacy_reality_hash}") expected_installed_reality_version="${reality_sing_box_legacy_version}" ;;
       "${api1_reality_hash}") expected_installed_reality_version="${reality_sing_box_api1_version}" ;;
+      "${api2_reality_hash}") expected_installed_reality_version="${reality_sing_box_api2_version}" ;;
       *) fail "installed Reality binary checksum is not an approved upgrade input" ;;
     esac
     reality_installed_version_line="$("${reality_binary}" version | sed -n '1p')"

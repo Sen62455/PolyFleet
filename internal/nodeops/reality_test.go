@@ -963,9 +963,9 @@ func TestSupportedRealitySingBoxVersionRequiresHyFleetBuild(t *testing.T) {
 		output    string
 		supported bool
 	}{
-		{name: "HyFleet build", output: "sing-box version 1.13.18-hyfleet-utls1.8.7-api2\n", supported: true},
-		{name: "HyFleet build with details", output: "sing-box version 1.13.18-hyfleet-utls1.8.7-api2\n\nEnvironment: go1.26.5 linux/amd64\n", supported: true},
-		{name: "official build", output: "sing-box version 1.13.18\n"},
+		{name: "HyFleet build", output: "sing-box version 1.14.9-hyfleet-api3\n", supported: true},
+		{name: "HyFleet build with details", output: "sing-box version 1.14.9-hyfleet-api3\n\nEnvironment: go1.26.12 linux/amd64\n", supported: true},
+		{name: "official build", output: "sing-box version 1.14.9\n"},
 		{name: "different dependency build", output: "sing-box version 1.13.18-hyfleet-utls1.8.6\n"},
 		{name: "extra first-line field", output: "sing-box version 1.13.18-hyfleet-utls1.8.7 unexpected\n"},
 	} {

@@ -30,9 +30,9 @@ const (
 	maxRealityUsers                   = 4096
 	maxRealityIdentityBytes           = 8 * 1024
 	maxRealityAppliedBytes            = 8 * 1024
-	supportedRealitySingBoxVersion    = "1.13.18-hyfleet-utls1.8.7-api2"
-	realitySingBoxSHA256AMD64         = "17b2fac82abaaf51c50632f21bb64412afe899868c3c44500c3274d189134928"
-	realitySingBoxSHA256ARM64         = "46e52d1ccde00ef5cde7415fb01c1b103720d394d858b559ab297f07a16bbd8c"
+	supportedRealitySingBoxVersion    = "1.14.9-hyfleet-api3"
+	realitySingBoxSHA256AMD64         = "dbe217747adbde336a2eec43345506e67bbe9dc02750ea3fcd69452cb0d0a110"
+	realitySingBoxSHA256ARM64         = "a003ae8378e5f304c481c7fe558a4dae2f504b69b661cc7a6c01f0ce41a041f4"
 	maxRealitySingBoxVersionOutputLen = 16 * 1024
 )
 
