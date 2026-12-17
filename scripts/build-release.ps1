@@ -226,7 +226,8 @@ foreach ($rootFileName in @("install.sh", "README.md", "LICENSE", "SECURITY.md",
     Copy-Item (Join-Path $repositoryRoot $rootFileName) $bundlePath
 }
 
-$textFiles = Get-ChildItem -Path $bundlePath -Recurse -File | Where-Object {
+# On Linux, dotfiles such as docker/.env.example are hidden by default.
+$textFiles = Get-ChildItem -LiteralPath $bundlePath -Recurse -File -Force | Where-Object {
     $_.Extension -in @(".sh", ".service", ".yaml", ".example", ".md", ".sha256")
 }
 foreach ($textFile in $textFiles) {
@@ -249,7 +250,7 @@ if (-not $bundleRootPath.EndsWith([System.IO.Path]::DirectorySeparatorChar)) {
     $bundleRootPath += [System.IO.Path]::DirectorySeparatorChar
 }
 
-$checksumLines = Get-ChildItem -Path $bundlePath -Recurse -File |
+$checksumLines = Get-ChildItem -LiteralPath $bundlePath -Recurse -File -Force |
     Sort-Object FullName |
     ForEach-Object {
         $fullPath = [System.IO.Path]::GetFullPath($_.FullName)

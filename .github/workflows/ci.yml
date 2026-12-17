@@ -166,7 +166,11 @@ jobs:
         run: |
           (cd e2e && sha256sum -c polyfleet-v1.0.0-ci-linux-amd64.tar.gz.sha256)
           tar -xzf e2e/polyfleet-v1.0.0-ci-linux-amd64.tar.gz -C e2e
-          (cd e2e/polyfleet-v1.0.0-ci-linux-amd64 && sha256sum -c SHA256SUMS)
+          cd e2e/polyfleet-v1.0.0-ci-linux-amd64
+          sha256sum -c SHA256SUMS
+          # sha256sum only checks listed files. Reject missing or duplicate entries.
+          diff -u <(find . -type f ! -path ./SHA256SUMS -printf '%P\n' | sort) \
+                  <(awk '{print $2}' SHA256SUMS | sort)
       - name: Install, upgrade, back up, and restore
         shell: bash
         run: >-
