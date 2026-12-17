@@ -64,6 +64,14 @@ jobs:
         with:
           ref: ${{ env.RELEASE_VERSION }}
           fetch-depth: 0
+      - name: Set up the pinned Reality toolchain
+        uses: actions/setup-go@v7
+        with:
+          # Older tags use the same toolchain for both builds.
+          go-version-file: ${{ hashFiles('deploy/sing-box-reality.go-version') && 'deploy/sing-box-reality.go-version' || 'go.mod' }}
+          cache: false
+      - name: Build pinned Reality data plane
+        run: bash scripts/build-sing-box-reality.sh
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -76,9 +84,6 @@ jobs:
           cache: true
           cache-dependency-path: web/pnpm-lock.yaml
           package-json-file: web/package.json
-      - name: Build pinned Reality data plane
-        shell: pwsh
-        run: bash scripts/build-sing-box-reality.sh
       - name: Package release bundle
         shell: pwsh
         run: >-

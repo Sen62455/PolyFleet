@@ -52,8 +52,11 @@ unchanged (including `github.com/metacubex/utls v1.9.0-alpha.1`). The reviewed
 `deploy/sing-box-hyfleet-api.patch` adds only the authenticated loopback user
 accounting/disconnect API and its counters. It uses the upstream atomic counter
 path for TCP/UDP and retains cumulative totals after connections close.
-`scripts/build-sing-box-reality.sh` pins Go `1.26.12`, dependency checksums,
-build tags, linker version, and both Linux architectures.
+`deploy/sing-box-reality.go-version` pins Go `1.26.12` for the Reality core.
+CI and release jobs use this file for `scripts/build-sing-box-reality.sh`, then
+switch back to the Go version from `go.mod` for the PolyFleet binaries.
+The core build also pins dependency checksums, build tags, linker version,
+and both Linux architectures.
 
 Upgrade the Agent, operations helper, and bundled core together with
 `deploy/update-component.sh`; replacing only the core is deliberately rejected.

@@ -29,9 +29,22 @@ func TestSingBoxRealitySupplyChainContract(t *testing.T) {
 	releaseBuilder := read("scripts/build-release.ps1")
 	service := read("deploy/systemd/hyfleet-sing-box-reality.service")
 
+	const toolchainFile = "deploy/sing-box-reality.go-version"
+	if version := strings.TrimSpace(read(toolchainFile)); version != "1.26.12" {
+		t.Fatalf("Reality Go version = %q, want 1.26.12", version)
+	}
+	for _, workflow := range []string{".github/workflows/ci.yml", ".github/workflows/release.yml"} {
+		steps := read(workflow)
+		pin := strings.Index(steps, toolchainFile)
+		build := strings.Index(steps, "run: bash scripts/build-sing-box-reality.sh")
+		if pin < 0 || build <= pin || !strings.Contains(steps[build:], "go-version-file: go.mod") {
+			t.Errorf("%s must set up the pinned Reality toolchain before building the core and restore the app toolchain afterwards", workflow)
+		}
+	}
+
 	for _, required := range []string{
 		`sing_box_commit="45705f2fd5aaece9b64ee55802b5ec04e658c6a0"`,
-		`go_toolchain="go1.26.12"`,
+		`go_toolchain="go$(<"${repository_root}/` + toolchainFile + `")"`,
 		`utls_version="v1.9.0-alpha.1"`,
 		`-buildvcs=false`,
 		`-tags with_utls`,

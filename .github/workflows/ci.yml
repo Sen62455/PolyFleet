@@ -118,6 +118,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: Set up the pinned Reality toolchain
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: deploy/sing-box-reality.go-version
+          cache: false
+      - name: Build pinned Reality data plane
+        run: bash scripts/build-sing-box-reality.sh
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -130,9 +137,6 @@ jobs:
           cache: true
           cache-dependency-path: web/pnpm-lock.yaml
           package-json-file: web/package.json
-      - name: Build clean-host test bundle
-        shell: pwsh
-        run: bash scripts/build-sing-box-reality.sh
       - name: Package clean-host test bundle
         shell: pwsh
         run: ./scripts/build-release.ps1 -Architecture amd64 -Version v1.0.0-ci
