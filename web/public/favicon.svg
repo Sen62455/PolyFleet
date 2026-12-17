@@ -1,12 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
-  <rect width="24" height="24" rx="5" fill="#3451D1" />
-  <g stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="m10.586 5.414-5.172 5.172" />
-    <path d="m18.586 13.414-5.172 5.172" />
-    <path d="M6 12h12" />
-    <circle cx="12" cy="20" r="2" />
-    <circle cx="12" cy="4" r="2" />
-    <circle cx="20" cy="12" r="2" />
-    <circle cx="4" cy="12" r="2" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="15" y1="0" x2="49" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#37B9FF"/><stop offset=".56" stop-color="#0076F8"/><stop offset="1" stop-color="#1954D5"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sky)"/>
+  <path d="m13 40 16 9a6 6 0 0 0 6 0l16-9" stroke="white" stroke-opacity=".72" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="m13 31 16 9a6 6 0 0 0 6 0l16-9" stroke="white" stroke-width="4.2" stroke-linecap="round"/>
+  <path d="M29 12a6 6 0 0 1 6 0l16 9a2 2 0 0 1 0 3l-16 9a6 6 0 0 1-6 0l-16-9a2 2 0 0 1 0-3Z" fill="white"/>
 </svg>

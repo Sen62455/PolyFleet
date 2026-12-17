@@ -86,7 +86,7 @@ onBeforeUnmount(() => window.clearInterval(dateTimer));
 <template>
   <main class="workspace operations-workspace assets-workspace">
     <div class="page-heading page-heading--console">
-      <div><h2>资产与续费</h2><p>集中管理 VPS 档案，按到期日期安排续费</p></div>
+      <div><h1>资产与续费</h1><p>集中管理 VPS 档案，按到期日期安排续费</p></div>
       <div class="page-heading__actions">
         <hint-tooltip trigger="hover"><template #trigger>
           <n-button circle secondary :loading="refreshing" aria-label="刷新资产" @click="emit('refresh')"><template #icon><n-icon><refresh-cw /></n-icon></template></n-button>

@@ -5,8 +5,8 @@ export type ColorModePreference = ColorMode | "system";
 
 const STORAGE_KEY = "hyfleet:color-mode";
 const THEME_COLORS: Record<ColorMode, string> = {
-  light: "#F3F5F8",
-  dark: "#0B0F17",
+  light: "#F5F5F7",
+  dark: "#121214",
   eye: "#F2EFE6",
 };
 

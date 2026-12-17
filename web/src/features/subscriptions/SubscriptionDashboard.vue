@@ -172,7 +172,7 @@ onMounted(() => load());
 <template>
   <main class="workspace operations-workspace subscription-workspace">
     <div class="page-heading page-heading--console">
-      <div><h2>订阅运营</h2><p>额度、有效期和最近使用集中在一张运营总账中</p></div>
+      <div><h1>订阅运营</h1><p>查看订阅用量、有效期和最近使用时间</p></div>
       <icon-action :loading="refreshing" label="刷新订阅" @click="load()"><n-icon><refresh-cw /></n-icon></icon-action>
     </div>
 

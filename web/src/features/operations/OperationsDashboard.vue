@@ -154,7 +154,7 @@ onMounted(() => void load());
 <template>
   <main class="workspace operations-workspace operations-log-workspace">
     <div class="page-heading">
-      <div><h2>操作记录</h2><p>节点运维任务与执行结果</p></div>
+      <div><h1>操作记录</h1><p>节点运维任务与执行结果</p></div>
       <icon-action label="刷新操作记录" :loading="refreshing" @click="load(true)"><n-icon><refresh-cw /></n-icon></icon-action>
     </div>
 

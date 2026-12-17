@@ -424,7 +424,7 @@ onMounted(() => load());
 <template>
   <main class="workspace operations-workspace notification-workspace">
     <div class="page-heading page-heading--console">
-      <div><h2>告警通知</h2><p>告警创建与恢复会进入持久化队列，失败按退避策略重试</p></div>
+      <div><h1>告警通知</h1><p>管理告警和恢复通知，查看发送记录与重试状态</p></div>
       <div class="page-heading__actions"><icon-action :loading="refreshing" label="刷新通知" @click="load"><n-icon><refresh-cw /></n-icon></icon-action><n-button type="primary" @click="openCreate"><template #icon><n-icon><plus /></n-icon></template>添加通道</n-button></div>
     </div>
 

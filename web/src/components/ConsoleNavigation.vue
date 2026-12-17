@@ -5,10 +5,10 @@ import {
   BellRing,
   Cable,
   CalendarClock,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   ClipboardList,
-  LayoutDashboard,
+  LayoutGrid,
   KeyRound,
   Server,
   UsersRound,
@@ -29,7 +29,7 @@ const emit = defineEmits<{
   collapse: [];
 }>();
 
-const icons = { overview: LayoutDashboard, nodes: Server, users: UsersRound, assets: CalendarClock, exits: Cable, subscriptions: KeyRound, reports: BarChart3, notifications: BellRing, operations: ClipboardList };
+const icons = { overview: LayoutGrid, nodes: Server, users: UsersRound, assets: CalendarClock, exits: Cable, subscriptions: KeyRound, reports: BarChart3, notifications: BellRing, operations: ClipboardList };
 const navigation = consolePages.map((page) => ({ ...page, icon: icons[page.key] }));
 
 function active(key: string) {
@@ -43,7 +43,6 @@ function active(key: string) {
   <div class="console-nav" :class="{ 'console-nav--collapsed': collapsed, 'console-nav--mobile': mobile }">
     <div class="console-nav__brand">
       <brand-mark :compact="collapsed && !mobile" />
-      <span v-if="!collapsed || mobile" class="console-nav__edition">CONTROL</span>
     </div>
 
     <nav class="console-nav__menu" aria-label="主导航">
@@ -65,7 +64,7 @@ function active(key: string) {
               :aria-label="item.label"
               @click="emit('navigate', item.key)"
             >
-              <component :is="item.icon" :size="18" :stroke-width="1.8" aria-hidden="true" />
+              <component :is="item.icon" :size="19" :stroke-width="active(item.key) ? 2.2 : 1.8" aria-hidden="true" />
               <span v-if="!collapsed || mobile">{{ item.label }}</span>
             </button>
           </template>
@@ -83,8 +82,8 @@ function active(key: string) {
       :aria-label="collapsed ? '展开侧边栏' : '收起侧边栏'"
       @click="emit('collapse')"
     >
-      <chevron-right v-if="collapsed" :size="16" aria-hidden="true" />
-      <chevron-left v-else :size="16" aria-hidden="true" />
+      <panel-left-open v-if="collapsed" :size="18" aria-hidden="true" />
+      <panel-left-close v-else :size="18" aria-hidden="true" />
       <span v-if="!collapsed">收起侧边栏</span>
     </button>
   </div>

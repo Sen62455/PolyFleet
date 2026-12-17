@@ -4,21 +4,19 @@ import { computed, ref, watch } from "vue";
 import {
   AlertTriangle,
   UsersRound,
-  Network,
+  Activity,
+  Gauge,
   Plus,
   ArrowDown,
   ArrowUp,
   ChevronRight,
-  GripVertical,
-  Pencil,
   Search,
   Server,
 } from "@lucide/vue";
-import { NButton, NCheckbox, NIcon, NInput, NSelect, NSpin } from "naive-ui";
-import StatCard from "../../components/StatCard.vue";
-import MetricBar from "../../components/MetricBar.vue";
+import { NButton, NIcon, NInput, NSelect } from "naive-ui";
+import NodeProbeCard from "./NodeProbeCard.vue";
 import TrafficTrendChart from "../../components/TrafficTrendChart.vue";
-import { adapterLabels, formatBytes, formatPercent, formatRate, percent, relativeTime, severity, statusLabels } from "../../lib/format";
+import { adapterLabels, formatBytes, formatPercent, formatRate, percent, severity } from "../../lib/format";
 import type {
   AlertRecord,
   NodeAssetRecord,
@@ -131,12 +129,12 @@ const filteredNodes = computed(() => {
       || (nodeStatus.value === "attention" ? node.status !== "online" : node.status === nodeStatus.value);
     return matchesSearch && matchesStatus;
   });
-  return [...filtered].sort((left, right) => {
+  const rank = new Map(cabinetOrder.value.map((id, index) => [id, index]));
+  return filtered.sort((left, right) => {
     if (nodeSort.value === "name") return left.name.localeCompare(right.name, "zh-CN");
     if (nodeSort.value === "cpu") return right.cpu_percent - left.cpu_percent;
     if (nodeSort.value === "traffic") return percent(right.traffic_used_bytes, right.traffic_limit_bytes) - percent(left.traffic_used_bytes, left.traffic_limit_bytes);
     if (nodeSort.value === "heartbeat") return new Date(right.last_seen_at || 0).getTime() - new Date(left.last_seen_at || 0).getTime();
-    const rank = new Map(cabinetOrder.value.map((id, index) => [id, index]));
     return (rank.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(right.id) ?? Number.MAX_SAFE_INTEGER);
   });
 });
@@ -149,44 +147,11 @@ watch(nodeSort, (value) => {
   }
 });
 watch(() => props.nodes.map((node) => node.id).join("\0"), (value) => {
-  if (value) syncCabinetOrder(value.split("\0").filter(Boolean));
+  const ids = value.split("\0").filter(Boolean);
+  if (ids.length) syncCabinetOrder(ids);
+  selectedNodeIDs.value = selectedNodeIDs.value.filter((id) => ids.includes(id));
 }, { immediate: true });
 
-function endpointLabel(node: NodeRecord) {
-  if (!node.public_host) return "未设置公网地址";
-  const host = node.public_host.includes(":") && !node.public_host.startsWith("[") ? `[${node.public_host}]` : node.public_host;
-  return `${host}:${node.public_port}`;
-}
-function memoryPercent(node: NodeRecord) { return percent(node.memory_used_bytes, node.memory_total_bytes); }
-function diskPercent(node: NodeRecord) { return percent(node.disk_used_bytes, node.disk_total_bytes); }
-
-function statusText(node: NodeRecord) {
-  return statusLabels[node.status] ?? node.status;
-}
-function protocolShort(node: NodeRecord) {
-  if (node.adapter_type === "native_hysteria2") return "HY2";
-  if (node.adapter_type === "sing_box_vless_reality") return "Reality";
-  if (node.adapter_type === "s_ui") return "S-UI";
-  return "sing-box";
-}
-function assetDays(asset?: NodeAssetRecord) {
-  if (!asset?.expires_at) return null;
-  return Math.ceil((new Date(asset.expires_at).getTime() - Date.now()) / 86_400_000);
-}
-function assetExpiryLabel(asset?: NodeAssetRecord) {
-  const days = assetDays(asset);
-  if (days === null) return "未登记";
-  if (days < 0) return `已到期 ${Math.abs(days)} 天`;
-  if (days === 0) return "今天到期";
-  return `剩余 ${days} 天`;
-}
-function assetExpiryClass(asset?: NodeAssetRecord) {
-  const days = assetDays(asset);
-  if (days === null) return "is-unset";
-  if (days <= 7) return "is-critical";
-  if (days <= 30) return "is-warning";
-  return "is-neutral";
-}
 function shortDate(value: string | null | undefined) {
   if (!value) return "长期有效";
   const date = new Date(value);
@@ -199,13 +164,6 @@ function subscriptionExpiry(subscription: SubscriptionOperationRecord) {
   if (!values.length) return null;
   return values.sort((left, right) => new Date(left).getTime() - new Date(right).getTime())[0];
 }
-function expiryDetail(value: string | null) {
-  if (!value) return "无固定到期日";
-  const days = Math.ceil((new Date(value).getTime() - Date.now()) / 86_400_000);
-  if (days < 0) return `已过期 ${Math.abs(days)} 天`;
-  if (days === 0) return "今天到期";
-  return `${days} 天后到期`;
-}
 const subscriptionLabels: Record<SubscriptionOperationStatus, string> = {
   active: "活跃", expiring: "临期", exhausted: "已耗尽", expired: "已过期", revoked: "已吊销", disabled: "已停用",
 };
@@ -214,11 +172,15 @@ function toggleNode(nodeID: string, checked: boolean) {
     ? [...new Set([...selectedNodeIDs.value, nodeID])]
     : selectedNodeIDs.value.filter((id) => id !== nodeID);
 }
-function openCard(node: NodeRecord, event: MouseEvent) {
-  const target = event.target as HTMLElement | null;
-  if (target?.closest("input, button, a, .n-checkbox, .probe-card__grip")) return;
-  if (draggingID.value) return;
-  emit("select", node);
+function moveNode(index: number, offset: number) {
+  const ordered = filteredNodes.value.map((node) => node.id);
+  const target = index + offset;
+  if (!ordered[index] || !ordered[target] || nodeSort.value !== "custom") return;
+  ordered.splice(target, 0, ...ordered.splice(index, 1));
+  // Hidden nodes keep their slots when moving within a filtered view.
+  const visible = new Set(ordered);
+  let cursor = 0;
+  persistCabinetOrder(cabinetOrder.value.map((id) => visible.has(id) ? ordered[cursor++] : id));
 }
 
 function onCardDragStart(node: NodeRecord, event: DragEvent) {
@@ -244,13 +206,9 @@ function onCardDrop(node: NodeRecord, event: DragEvent) {
   dropTargetID.value = "";
   draggingID.value = "";
   if (!sourceID || sourceID === node.id) return;
-  const ids = syncCabinetOrder(props.nodes.map((item) => item.id));
-  const from = ids.indexOf(sourceID);
-  const to = ids.indexOf(node.id);
-  if (from < 0 || to < 0) return;
-  ids.splice(from, 1);
-  ids.splice(to, 0, sourceID);
-  persistCabinetOrder(ids);
+  const from = filteredNodes.value.findIndex((entry) => entry.id === sourceID);
+  const to = filteredNodes.value.findIndex((entry) => entry.id === node.id);
+  if (from >= 0 && to >= 0) moveNode(from, to - from);
 }
 
 function onCardDragEnd() {
@@ -261,39 +219,41 @@ function onCardDragEnd() {
 
 <template>
   <main class="workspace overview-workspace fleet-overview">
-<section v-if="!loading" class="stat-grid" aria-label="舰队运行总账">
-  <stat-card label="在线节点">
-    <template #icon><server :size="18" /></template>
-    {{ online }}<small>/ {{ nodes.length }}</small>
-    <template #hint>{{ nodes.length ? `${onlinePercent}% 在线` : '等待首台节点接入' }}</template>
-    <template #extra>
-      <div class="stat-card__segments" aria-hidden="true">
-        <i v-for="n in Math.min(nodes.length, 12)" :key="n" :class="n <= Math.round(online / nodes.length * Math.min(nodes.length, 12)) ? 'is-on' : 'is-off'" />
+    <section v-if="!loading" class="fleet-vitals" aria-label="运行概况">
+      <div class="vital vital--nodes">
+        <div class="availability" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <circle cx="24" cy="24" r="21" stroke="var(--hf-line)" />
+            <circle v-if="online" cx="24" cy="24" r="21" stroke="var(--hf-signal)"
+              pathLength="100" :stroke-dasharray="`${onlinePercent} 100`" stroke-linecap="round" />
+          </svg>
+          <server :size="21" />
+        </div>
+        <div>
+          <span>在线节点</span>
+          <strong>{{ online }} <small>/ {{ nodes.length }}</small></strong>
+          <span class="sr-only">{{ nodes.length ? onlinePercent + '% 在线' : '等待首台节点接入' }}</span>
+        </div>
       </div>
-    </template>
-  </stat-card>
-
-  <stat-card label="活跃会话" :muted="activeConnections === 0">
-    <template #icon><users-round :size="18" /></template>
-    {{ activeConnections }}
-    <template #hint>{{ onlineUsers }} 位在线用户</template>
-  </stat-card>
-
-  <stat-card label="实时吞吐">
-    <template #icon><network :size="18" /></template>
-    <span class="flow flow--down flow--lg"><arrow-down :size="18" />{{ formatRate(currentRX) }}</span>
-    <template #hint><span class="flow flow--up"><arrow-up :size="14" />{{ formatRate(currentTX) }}</span></template>
-  </stat-card>
-
-  <stat-card label="告警 / 流量" :tone="alerts.length ? 'critical' : 'signal'" :muted="alerts.length === 0" clickable @click="emit('alerts')">
-    <template #icon><alert-triangle :size="18" /></template>
-    {{ alerts.length }}<small>项告警</small>
-    <template #hint>{{ trafficLimit ? `${formatPercent(quotaPercent)} · ${formatBytes(trafficUsed)} / ${formatBytes(trafficLimit)}` : '未设置总配额' }}</template>
-    <template #extra>
-      <i v-if="trafficLimit" class="stat-card__bar" :class="`is-${severity(quotaPercent)}`"><b :style="{ width: `${Math.min(100, quotaPercent)}%` }" /></i>
-    </template>
-  </stat-card>
-</section>
+      <div class="vital">
+        <span><users-round :size="16" /> 活跃会话</span>
+        <strong>{{ activeConnections }} <small>{{ onlineUsers }} 用户</small></strong>
+      </div>
+      <div class="vital vital--rates">
+        <span><activity :size="16" /> 实时吞吐</span>
+        <div>
+          <b class="rx"><arrow-down :size="16" /><span class="sr-only">下行</span>{{ formatRate(currentRX) }}</b>
+          <b class="tx"><arrow-up :size="16" /><span class="sr-only">上行</span>{{ formatRate(currentTX) }}</b>
+        </div>
+      </div>
+      <div class="vital vital--traffic">
+        <span><gauge :size="16" /> 本月双向流量 <small v-if="trafficLimit">{{ formatPercent(quotaPercent) }}</small></span>
+        <strong>{{ formatBytes(trafficUsed) }} <small>/ {{ trafficLimit ? formatBytes(trafficLimit) : '不限额' }}</small></strong>
+        <div v-if="trafficLimit" class="rack-node__quota-bar" :class="`is-${severity(quotaPercent)}`">
+          <b :style="{ width: quotaPercent + '%' }" />
+        </div>
+      </div>
+    </section>
 
     <surface-state v-if="error" kind="error" :hint="error" :busy="loading" @action="emit('refresh')" />
     <surface-state v-if="loading" kind="loading" stats />
@@ -301,95 +261,49 @@ function onCardDragEnd() {
     <template v-else>
       <section class="probe-rack" aria-label="节点机柜">
         <header class="probe-rack__toolbar">
-          <div>
+          <div class="probe-rack__title">
             <h2>节点机柜</h2>
-            <small>{{ online }} 台在线 · {{ nodes.length - online }} 台需关注</small>
+            <span>{{ filteredNodes.length }} 台</span>
+            <button v-if="online < nodes.length" type="button" class="attention-link" :aria-pressed="nodeStatus === 'attention'"
+              @click="nodeStatus = nodeStatus === 'attention' ? 'all' : 'attention'">{{ nodes.length - online }} 台需关注</button>
+            <button v-if="alerts.length" type="button" class="alert-link" @click="emit('alerts')">
+              <alert-triangle :size="15" />{{ alerts.length }} 项告警
+            </button>
           </div>
           <div class="probe-rack__controls">
-            <n-input v-model:value="nodeSearch" clearable size="small" placeholder="搜索节点">
+            <n-input v-model:value="nodeSearch" :input-props="{ 'aria-label': '搜索节点' }" clearable placeholder="搜索节点">
               <template #prefix><n-icon><search /></n-icon></template>
             </n-input>
-            <n-select v-model:value="nodeStatus" size="small" :options="statusOptions" />
-            <n-select v-model:value="nodeSort" size="small" :options="sortOptions" />
-            <n-button v-if="selectedNodeIDs.length" size="small" secondary @click="emit('nodes', selectedNodeIDs)">
+            <n-select v-model:value="nodeStatus" aria-label="节点状态" :options="statusOptions" />
+            <n-select v-model:value="nodeSort" aria-label="节点排序" :options="sortOptions" />
+            <n-button v-if="selectedNodeIDs.length" secondary @click="emit('nodes', selectedNodeIDs)">
               批量操作 ({{ selectedNodeIDs.length }})
             </n-button>
-            <n-button type="primary" size="small" @click="emit('create')"><template #icon><n-icon><plus /></n-icon></template>添加节点</n-button>
+            <n-button class="probe-rack__add" type="primary" @click="emit('create')"><template #icon><n-icon><plus /></n-icon></template>添加节点</n-button>
           </div>
         </header>
 
-        <div v-if="filteredNodes.length" class="probe-grid" :class="{ 'has-selection': selectedNodeIDs.length > 0 }">
-          <article
-            v-for="node in filteredNodes"
+        <div v-if="filteredNodes.length" class="probe-grid">
+          <node-probe-card
+            v-for="(node, index) in filteredNodes"
             :key="node.id"
-            class="probe-card"
-            :class="[
-              `is-${node.status}`,
-              { 'is-dragging': draggingID === node.id, 'is-drop-target': dropTargetID === node.id },
-            ]"
-            :draggable="nodeSort === 'custom'"
-            @click="openCard(node, $event)"
+            :node="node"
+            :asset="assets[node.id]"
+            :series="trends[node.id]"
+            :checked="selectedNodeIDs.includes(node.id)"
+            :reorderable="nodeSort === 'custom' && filteredNodes.length > 1"
+            :index="index"
+            :count="filteredNodes.length"
+            :class="{ 'is-dragging': draggingID === node.id, 'is-drop-target': dropTargetID === node.id }"
+            @select="!draggingID && emit('select', node)"
+            @edit-asset="emit('edit-asset', node)"
+            @check="toggleNode(node.id, $event)"
+            @move="moveNode(index, $event)"
             @dragstart="onCardDragStart(node, $event)"
             @dragover="onCardDragOver(node, $event)"
             @drop="onCardDrop(node, $event)"
             @dragend="onCardDragEnd"
-          >
-            <header class="probe-card__head">
-              <button
-                v-if="nodeSort === 'custom'"
-                type="button"
-                class="probe-card__grip"
-                draggable="true"
-                :aria-label="`拖动 ${node.name} 调整顺序`"
-                @click.stop
-                @dragstart.stop="onCardDragStart(node, $event)"
-              >
-                <grip-vertical :size="14" />
-              </button>
-              <n-checkbox
-                :checked="selectedNodeIDs.includes(node.id)"
-                :aria-label="`选择 ${node.name}`"
-                @click.stop
-                @update:checked="toggleNode(node.id, $event)"
-              />
-              <div class="probe-card__identity">
-                <div class="probe-card__title-row">
-                  <span class="probe-card__dot" />
-                  <h3><button type="button" class="probe-card__open" :aria-label="`查看 ${node.name}`" @click.stop="emit('select', node)">{{ node.name }}</button></h3>
-                  <b v-if="node.status !== 'online'" class="probe-card__status">{{ statusText(node) }}</b><span v-else class="sr-only">在线</span>
-                </div>
-                <small>{{ node.provider || "未登记服务商" }} · {{ node.region || "未登记地区" }}</small>
-              </div>
-              <div class="probe-card__badge">
-                <strong>{{ protocolShort(node) }}</strong>
-                <small>{{ node.core_version || node.core_name || "未上报" }}</small>
-              </div>
-            </header>
-
-  <div class="rack-node__meters">
-    <metric-bar label="CPU" :value="node.cpu_percent" :display="formatPercent(node.cpu_percent)" />
-    <metric-bar label="内存" :value="memoryPercent(node)" :display="formatPercent(memoryPercent(node))" :detail="`${formatBytes(node.memory_used_bytes)} / ${formatBytes(node.memory_total_bytes)}`" />
-    <metric-bar label="磁盘" :value="diskPercent(node)" :display="formatPercent(diskPercent(node))" :detail="`${formatBytes(node.disk_used_bytes)} / ${formatBytes(node.disk_total_bytes)}`" />
-  </div>
-
-  <dl class="rack-node__facts">
-    <div><dt>网络</dt><dd><span class="flow flow--down"><arrow-down :size="12" />{{ formatRate(node.network_rx_bps) }}</span><span class="flow flow--up"><arrow-up :size="12" />{{ formatRate(node.network_tx_bps) }}</span></dd></div>
-    <div><dt>会话</dt><dd>{{ node.online_connections }}<small> · {{ node.online_users }} 用户</small></dd></div>
-    <div><dt>到期</dt><dd><span class="expiry-pill" :class="assetExpiryClass(assets[node.id])">{{ assetExpiryLabel(assets[node.id]) }}</span></dd></div>
-  </dl>
-
-  <div class="rack-node__quota">
-    <div><span>本月流量（双向）</span><strong>{{ formatBytes(node.traffic_used_bytes) }}<small> / {{ node.traffic_limit_bytes ? formatBytes(node.traffic_limit_bytes) : '不限额' }}</small></strong></div>
-    <i v-if="node.traffic_limit_bytes" class="rack-node__quota-bar" :class="`is-${severity(percent(node.traffic_used_bytes, node.traffic_limit_bytes))}`"><b :style="{ width: `${percent(node.traffic_used_bytes, node.traffic_limit_bytes)}%` }" /></i>
-  </div>
-
-
-            <footer class="probe-card__foot">
-              <span class="mono">{{ endpointLabel(node) }}</span>
-              <span>{{ relativeTime(node.last_seen_at) }}</span>
-              <button type="button" @click.stop="emit('edit-asset', node)"><pencil :size="12" />资产</button>
-            </footer>
-          </article>
+          />
         </div>
         <div v-else-if="!error" class="overview-empty">
           <server :size="28" />
@@ -469,52 +383,147 @@ function onCardDragEnd() {
 </template>
 
 <style scoped>
-.fleet-overview { display: grid; align-content: start; gap: 24px; }
-.probe-rack { min-width: 0; }
-.probe-rack__toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 0 16px; }
-.probe-rack__toolbar h2 { margin: 0; font-size: 20px; font-weight: 650; }
-.probe-rack__toolbar small { display: block; margin-top: 4px; color: var(--hf-muted); font-size: 13px; }
-.probe-rack__controls { display: flex; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.probe-rack__controls .n-input { width: 200px; }
-.probe-rack__controls .n-select { width: 136px; }
-.probe-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 16px; }
-.probe-card { display: flex; min-width: 0; flex-direction: column; border: 1px solid var(--hf-line); border-radius: var(--hf-radius-lg); background: var(--hf-surface); box-shadow: var(--hf-shadow-1); cursor: pointer; transition: border-color 160ms, box-shadow 160ms; }
-.probe-card:hover { border-color: var(--hf-line-strong); box-shadow: var(--hf-shadow-2); }
-.probe-card.is-online { --probe-state: var(--hf-signal); }
-.probe-card.is-pending, .probe-card.is-stale { --probe-state: var(--hf-pressure); box-shadow: var(--hf-shadow-1), inset 0 3px var(--hf-pressure); }
-.probe-card.is-offline, .probe-card.is-degraded, .probe-card.is-disabled { --probe-state: var(--hf-critical); box-shadow: var(--hf-shadow-1), inset 0 3px var(--hf-critical); }
-.probe-card.is-dragging { opacity: .55; }
-.probe-card.is-drop-target { outline: 2px solid var(--hf-accent); }
-.probe-card__head { display: grid; grid-template-columns: 18px 18px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 18px 18px 16px; }
-.probe-card__head:not(:has(.probe-card__grip)) { grid-template-columns: 18px minmax(0, 1fr) auto; }
-.probe-card__grip { display: grid; width: 18px; height: 24px; padding: 0; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--hf-muted); cursor: grab; }
-.probe-card__grip:active { cursor: grabbing; }
-.probe-card__title-row { display: flex; min-width: 0; align-items: center; flex-wrap: wrap; gap: 6px; }
-.probe-card__dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--probe-state); }
-.probe-card.is-online .probe-card__dot { animation: hf-pulse 2.4s ease-out infinite; }
-.probe-card__identity { min-width: 0; }
-.probe-card__identity h3 { min-width: 0; flex: 1; margin: 0; font-size: 16px; line-height: 1.4; }
-.probe-card__open { display: block; width: 100%; overflow: hidden; padding: 0; border: 0; background: transparent; color: var(--hf-ink); font: inherit; font-weight: 600; text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
-.probe-card__identity > small { display: block; margin-top: 5px; overflow: hidden; color: var(--hf-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.probe-card__status { padding: 2px 7px; border-radius: 999px; background: var(--hf-critical-soft); color: var(--hf-critical-deep); font-size: 12px; font-weight: 600; }
-.is-pending .probe-card__status, .is-stale .probe-card__status { background: var(--hf-pressure-soft); color: var(--hf-pressure-deep); }
-.probe-card__badge { text-align: right; }
-.probe-card__badge strong { display: inline-block; padding: 3px 9px; border-radius: 999px; background: var(--hf-accent-soft); color: var(--hf-accent); font-size: 12px; font-weight: 600; }
-.probe-card__badge small { display: block; max-width: 100px; margin-top: 5px; overflow: hidden; color: var(--hf-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.probe-card__foot { display: flex; align-items: center; gap: 10px; margin-top: auto; padding: 10px 18px; border-top: 1px solid var(--hf-line); color: var(--hf-muted); font-size: 12px; }
-.probe-card__foot span { overflow: hidden; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
-.probe-card__foot span:first-child { flex: 1; }
-.probe-card__foot button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; padding: 4px 6px; border: 0; border-radius: 8px; background: transparent; color: var(--hf-muted); cursor: pointer; font: inherit; }
-.probe-card__foot button:hover { color: var(--hf-accent); background: var(--hf-hover); }
-.fleet-aux { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; gap: 20px; }
-.fleet-aux > section { min-width: 0; }
-.fleet-aux .subscription-health__table { min-width: 600px; }
-@media (max-width: 1280px) { .fleet-aux { grid-template-columns: 1fr; } }
-@media (max-width: 860px) {
-  .probe-rack__toolbar { align-items: flex-start; flex-direction: column; }
-  .probe-rack__controls { justify-content: flex-start; width: 100%; }
-  .probe-rack__controls .n-input { flex: 1 0 100%; width: 100%; }
-  .probe-rack__controls .n-select { flex: 1; }
+.fleet-overview { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 26px; container-type: inline-size; }
+.fleet-vitals {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.45fr 1.25fr;
+  align-items: stretch;
+  padding-block: 22px;
+  border-radius: var(--hf-radius-lg);
+  background: var(--hf-surface);
+  box-shadow: var(--hf-shadow-1);
 }
-@media (prefers-reduced-motion: reduce) { .probe-card.is-online .probe-card__dot { animation: none; } }
+.vital { display: grid; min-width: 0; align-content: center; gap: 8px; padding-inline: clamp(18px, 2cqi, 32px); }
+.vital + .vital { border-left: 1px solid var(--hf-line); }
+.vital span, .vital small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hf-muted);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.vital strong {
+  color: var(--hf-ink);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  font: 650 1.875rem/1.1 var(--hf-display);
+  letter-spacing: -.035em;
+}
+.vital--nodes { display: flex; gap: 16px; align-items: center; }
+.vital--nodes strong { margin-top: 6px; }
+.vital--nodes small { font-size: 1.125rem; }
+.availability {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  flex: none;
+  color: var(--hf-signal-deep);
+}
+.availability svg { grid-area: 1 / 1; }
+.availability svg:first-child { width: 100%; fill: none; stroke-width: 4; transform: rotate(-90deg); }
+.vital--rates > div { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.vital--rates b {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  font-size: clamp(1rem, 1.5cqi, 1.25rem);
+  font-weight: 610;
+  white-space: nowrap;
+  letter-spacing: -.025em;
+}
+.rx { color: var(--hf-chart-primary); }
+.tx { color: var(--hf-upload-ink); }
+.vital--traffic { gap: 6px; }
+.vital--traffic > span { flex-wrap: wrap; }
+.vital--traffic > span small { margin-left: auto; }
+.vital--traffic strong { font-size: 1.25rem; }
+.vital--traffic .rack-node__quota-bar { margin-top: 2px; height: 5px; }
+.probe-rack { min-width: 0; }
+.probe-rack__toolbar, .probe-rack__title, .probe-rack__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.probe-rack__toolbar { justify-content: space-between; margin-bottom: 16px; }
+.probe-rack__title h2 { margin: 0; font: 660 1.3125rem/1.3 var(--hf-display); }
+.probe-rack__title > span { color: var(--hf-muted); font-size: var(--fs-md); }
+.alert-link, .attention-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--hf-critical-soft);
+  color: var(--hf-critical-deep);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.attention-link { background: var(--hf-pressure-soft); color: var(--hf-pressure-deep); }
+.attention-link[aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor; }
+.alert-link:hover, .attention-link:hover { text-decoration: underline; }
+.probe-rack__controls .n-input { width: 180px; }
+.probe-rack__controls .n-select { width: 118px; }
+.probe-rack__controls .n-select + .n-select { width: 144px; }
+.probe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
+  gap: 18px;
+}
+.probe-grid > :only-child { max-width: 760px; }
+.fleet-aux { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 20px; }
+.fleet-aux > section { min-width: 0; }
+@container (min-width: 1220px) {
+  .fleet-aux { grid-template-columns: minmax(0, 1fr) minmax(600px, 1fr); }
+}
+@container (max-width: 1020px) {
+  .fleet-vitals { grid-template-columns: 1fr .95fr 1fr 1.15fr; }
+  .vital--rates > div { flex-direction: column; }
+  .vital--nodes { gap: 10px; }
+  .availability { width: 2.5rem; }
+  .vital { padding-inline: 16px; }
+}
+@container (max-width: 800px) {
+  .fleet-vitals { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 18px 0; row-gap: 20px; }
+  .vital { align-content: start; }
+  .vital:nth-child(odd) { border-left: 0; }
+  .vital--nodes { align-items: center; }
+  .probe-rack__controls { width: 100%; }
+  .probe-rack__controls .n-input { flex: 1; }
+}
+@container (max-width: 590px) {
+  .fleet-overview .probe-rack__toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; margin-bottom: 12px; }
+  .probe-rack__title { gap: 6px; }
+  .probe-rack__title h2 { font-size: 1.125rem; }
+  .probe-rack__controls { display: contents; }
+  .probe-rack__controls .probe-rack__add { grid-area: 1 / 2; justify-self: end; }
+  .probe-rack__controls :is(.n-input, .n-select, .n-select + .n-select) { width: 100%; min-width: 0; }
+  .probe-rack__controls .n-input, .probe-rack__controls .n-button:not(.probe-rack__add) { grid-column: 1 / -1; }
+  .probe-rack__controls .n-select + .n-select { min-width: 136px; }
+  .alert-link, .attention-link { min-height: 44px; }
+  .vital { padding-inline: 14px; }
+  .vital strong { font-size: 1.5rem; }
+  .vital--traffic strong { font-size: 1.0625rem; gap: 4px; }
+  .vital--rates b { font-size: .9375rem; }
+  .vital span, .vital small { font-size: var(--fs-xs); }
+  .probe-grid { gap: 14px; }
+}
+@container (max-width: 21.875rem) {
+  .availability { display: none; }
+  .vital--nodes { justify-content: start; }
+  .vital { padding-inline: 10px; }
+  .vital--rates b { white-space: normal; }
+  .probe-rack__title > span { display: none; }
+}
+@container (max-width: 17rem) {
+  .fleet-vitals { grid-template-columns: 1fr; gap: 16px; }
+  .vital + .vital { border-left: 0; }
+  .probe-rack__controls .n-select { grid-column: 1 / -1; }
+  .probe-rack__title h2 { overflow-wrap: anywhere; }
+}
 </style>

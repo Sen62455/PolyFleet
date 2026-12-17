@@ -1,11 +1,12 @@
 import type { GlobalThemeOverrides } from "naive-ui";
 
-const fontFamily = "'Inter Variable', Inter, 'PingFang SC', 'HarmonyOS Sans SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif";
+const fontFamily = "-apple-system, BlinkMacSystemFont, 'Inter Variable', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif";
 const fontFamilyMono = "'JetBrains Mono Variable', 'Cascadia Mono', 'SF Mono', Consolas, monospace";
 
-// 每套主题只需要填这一张表；色值与 refresh.css 里的 --hf-* 一一对应
+// 每套主题只需要填这一张表；色值与 visual-system.css 里的 --hf-* 一一对应
 interface Palette {
-  primary: string; primaryHover: string; primaryPressed: string; onPrimary: string;
+  primary: string; primaryHover: string; primaryPressed: string;
+  primaryFill: string; fillHover?: string; fillPressed?: string; onPrimary: string;
   success: string; successHover: string; warning: string; warningHover: string; error: string; errorHover: string;
   successFill: string; warningFill: string; errorFill: string; // 进度条填充用“亮一档”的状态色
   body: string; card: string; raised: string; inputBg: string; hover: string; subtle: string;
@@ -15,6 +16,8 @@ interface Palette {
 }
 
 function build(p: Palette): GlobalThemeOverrides {
+  const fillHover = p.fillHover ?? p.primaryHover;
+  const fillPressed = p.fillPressed ?? p.primaryPressed;
   return {
     common: {
       primaryColor: p.primary,
@@ -61,12 +64,20 @@ function build(p: Palette): GlobalThemeOverrides {
     },
     Button: {
       borderRadiusTiny: "8px",
-      borderRadiusSmall: "8px",
-      borderRadiusMedium: "10px",
-      borderRadiusLarge: "10px",
-      heightSmall: "30px",
+      borderRadiusSmall: "10px",
+      borderRadiusMedium: "12px",
+      borderRadiusLarge: "14px",
+      heightSmall: "32px",
       heightMedium: "36px",
       fontWeight: "500",
+      borderPrimary: "none",
+      borderHoverPrimary: "none",
+      borderFocusPrimary: "none",
+      borderPressedPrimary: "none",
+      colorPrimary: p.primaryFill,
+      colorHoverPrimary: fillHover,
+      colorFocusPrimary: fillHover,
+      colorPressedPrimary: fillPressed,
       textColorPrimary: p.onPrimary,
       textColorHoverPrimary: p.onPrimary,
       textColorPressedPrimary: p.onPrimary,
@@ -93,10 +104,10 @@ function build(p: Palette): GlobalThemeOverrides {
       borderRadius: "999px",
     },
     Card: {
-      borderRadius: "14px",
+      borderRadius: "20px",
     },
     Dialog: {
-      borderRadius: "14px",
+      borderRadius: "20px",
     },
     Drawer: {
       borderRadius: "0px",
@@ -115,31 +126,32 @@ function build(p: Palette): GlobalThemeOverrides {
 }
 
 export const lightThemeOverrides = build({
-  primary: "#3451D1", primaryHover: "#2A41B0", primaryPressed: "#223596", onPrimary: "#FFFFFF",
-  success: "#087052", successHover: "#0A7B5C", warning: "#8F5400", warningHover: "#A35F00", error: "#AD2D1A", errorHover: "#BF3320",
-  successFill: "#12A37E", warningFill: "#CC7A00", errorFill: "#DC4A32",
-  body: "#F3F5F8", card: "#FFFFFF", raised: "#FFFFFF", inputBg: "#FFFFFF", hover: "#F1F4F9", subtle: "#F8FAFC",
-  text1: "#111A2E", text2: "#364258", text3: "#5E6A81", placeholder: "#7F8BA1",
-  border: "#D3D9E3", divider: "#E4E8EF", ring: "rgba(52, 81, 209, 0.22)",
-  shadow2: "0 10px 28px -10px rgba(17, 26, 46, 0.14)", shadow3: "0 20px 48px -16px rgba(17, 26, 46, 0.22)",
+  primary: "#005CC8", primaryFill: "#0067DA", primaryHover: "#0054B9", primaryPressed: "#004399", onPrimary: "#FFFFFF",
+  success: "#067046", successHover: "#067046", warning: "#8B4700", warningHover: "#914800", error: "#AC2431", errorHover: "#B41D2F",
+  successFill: "#21B66D", warningFill: "#D97500", errorFill: "#E73A48",
+  body: "#F5F5F7", card: "#FFFFFF", raised: "#FFFFFF", inputBg: "#FFFFFF", hover: "#EBEDF2", subtle: "#F7F8FA",
+  text1: "#191A1F", text2: "#383A42", text3: "#575B65", placeholder: "#636772",
+  border: "#D2D4DB", divider: "#E4E5E9", ring: "rgba(0, 102, 222, 0.22)",
+  shadow2: "0 10px 28px -10px rgba(18, 21, 35, 0.14)", shadow3: "0 20px 48px -16px rgba(18, 21, 35, 0.22)",
 });
 
 export const darkThemeOverrides = build({
-  primary: "#7B93FF", primaryHover: "#98AAFF", primaryPressed: "#6277E6", onPrimary: "#0A1030",
-  success: "#5EE0B6", successHover: "#34D3A0", warning: "#F5BF6B", warningHover: "#F2B14C", error: "#FF8F7D", errorHover: "#FF7A66",
-  successFill: "#34D3A0", warningFill: "#F2B14C", errorFill: "#FF7A66",
-  body: "#0B0F17", card: "#121826", raised: "#182033", inputBg: "#0F1521", hover: "#182033", subtle: "#0F1521",
-  text1: "#E9EEF8", text2: "#BAC4D6", text3: "#8C98AF", placeholder: "#5F6C85",
-  border: "#31405A", divider: "#232D40", ring: "rgba(123, 147, 255, 0.35)",
+  primary: "#78B9FF", primaryHover: "#9ACBFF", primaryPressed: "#539FEB",
+  primaryFill: "#0067DA", fillHover: "#0054B9", fillPressed: "#004399", onPrimary: "#FFFFFF",
+  success: "#5BD79B", successHover: "#35D17C", warning: "#F5BF6B", warningHover: "#F2B14C", error: "#FF9098", errorHover: "#FF6672",
+  successFill: "#35D17C", warningFill: "#F2B14C", errorFill: "#FF6672",
+  body: "#121214", card: "#1F1F22", raised: "#2B2B30", inputBg: "#19191C", hover: "#2B2B30", subtle: "#19191C",
+  text1: "#F5F5F7", text2: "#D5D5DE", text3: "#B0B1BA", placeholder: "#A1A3AF",
+  border: "#484850", divider: "#34343A", ring: "rgba(120, 185, 255, 0.35)",
   shadow2: "0 14px 32px -12px rgba(0, 0, 0, 0.6)", shadow3: "0 24px 56px -16px rgba(0, 0, 0, 0.7)",
 });
 
 export const eyeThemeOverrides = build({
-  primary: "#3C5A8C", primaryHover: "#2F4A75", primaryPressed: "#253B5E", onPrimary: "#FFFFFF",
-  success: "#35694E", successHover: "#4E8A6B", warning: "#8A5A0C", warningHover: "#B07A1E", error: "#983E2E", errorHover: "#B5503E",
+  primary: "#3C5A8C", primaryFill: "#3C5A8C", primaryHover: "#2F4A75", primaryPressed: "#253B5E", onPrimary: "#FFFFFF",
+  success: "#35694E", successHover: "#4E8A6B", warning: "#794D0C", warningHover: "#B07A1E", error: "#983E2E", errorHover: "#B5503E",
   successFill: "#4E8A6B", warningFill: "#B07A1E", errorFill: "#B5503E",
   body: "#F2EFE6", card: "#FAF8F2", raised: "#FAF8F2", inputBg: "#FAF8F2", hover: "#EEEADD", subtle: "#F0EDE2",
-  text1: "#25231D", text2: "#4A463B", text3: "#6B6655", placeholder: "#8A846F",
+  text1: "#25231D", text2: "#4A463B", text3: "#615C4D", placeholder: "#665F4F",
   border: "#D2CBB8", divider: "#E2DDCF", ring: "rgba(60, 90, 140, 0.22)",
   shadow2: "0 10px 24px -10px rgba(60, 50, 30, 0.16)", shadow3: "0 20px 44px -16px rgba(60, 50, 30, 0.24)",
 });

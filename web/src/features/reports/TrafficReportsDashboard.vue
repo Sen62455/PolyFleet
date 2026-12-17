@@ -78,7 +78,7 @@ onMounted(() => load());
 <template>
   <main class="workspace operations-workspace report-workspace">
     <div class="page-heading page-heading--console">
-      <div><h2>流量报表</h2><p>按控制面已接收批次统计，上下行合计为双向用量</p></div>
+      <div><h1>流量报表</h1><p>按已上报数据统计，双向流量包含上行和下行</p></div>
       <div class="page-heading__actions">
         <div class="ops-segments"><button :class="{ 'is-active': range === '7d' }" :disabled="refreshing" type="button" @click="setRange('7d')">7 天</button><button :class="{ 'is-active': range === '30d' }" :disabled="refreshing" type="button" @click="setRange('30d')">30 天</button></div>
         <hint-tooltip trigger="hover"><template #trigger><n-button circle secondary :loading="refreshing" aria-label="刷新报表" @click="load"><template #icon><n-icon><refresh-cw /></n-icon></template></n-button></template>刷新</hint-tooltip>

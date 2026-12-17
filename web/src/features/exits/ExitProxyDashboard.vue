@@ -294,7 +294,7 @@ onMounted(() => load());
     <div class="page-heading page-heading--console">
       <div>
         <span class="page-eyebrow">EXIT ROUTING</span>
-        <h2>出口代理</h2>
+        <h1>出口代理</h1>
         <p>通过租用 IP 或落地机出网。支持客户端链式连接，或由已配置好的入口服务器转发。</p>
       </div>
       <div class="page-heading__actions">

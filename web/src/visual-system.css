@@ -1,107 +1,118 @@
-:root,
-html[data-theme='light'] {
+:root {
   color-scheme: light;
+  /* The console and Naive UI share these semantic roles across appearances. */
+  --hf-canvas: var(--bg-grouped);
+  --hf-surface: var(--bg-cell);
+  --hf-ink: var(--label);
+  --hf-muted: var(--label-2);
+  --hf-accent: var(--accent-text);
+  --hf-subtle: var(--placeholder);
   /* 画布与表面 */
-  --hf-canvas: #F3F5F8;
-  --hf-surface: #FFFFFF;
-  --hf-surface-muted: #F8FAFC;
+  --bg-grouped: #F5F5F7;
+  --bg-cell: #FFFFFF;
+  --hf-surface-muted: #F7F8FA;
   --hf-surface-raised: #FFFFFF;
   /* 文字 */
-  --hf-ink: #111A2E;
-  --hf-ink-soft: #364258;
-  --hf-muted: #5E6A81;
-  --hf-subtle: #7F8BA1;
+  --label: #191A1F;
+  --hf-ink-soft: #383A42;
+  --label-2: #575B65;
+  --placeholder: #636772;
   /* 线条 */
-  --hf-line: #E4E8EF;
-  --hf-line-strong: #D3D9E3;
-  /* 品牌：靛青 */
-  --hf-accent: #3451D1;
-  --hf-accent-hover: #2A41B0;
-  --hf-accent-pressed: #223596;
-  --hf-accent-soft: #EDF0FD;
+  --hf-line: #E4E5E9;
+  --hf-line-strong: #D2D4DB;
+  /* 品牌与交互 */
+  --fill-2: rgba(118, 118, 128, 0.09);
+  --accent-fill: #0067DA;
+  --accent-text: #005CC8;
+  --hf-accent-hover: #0054B9;
+  --hf-accent-pressed: #004399;
+  --hf-accent-soft: #E4EFFD;
   --hf-accent-contrast: #FFFFFF;
   --hf-flow: var(--hf-accent);
   /* 状态 */
-  --hf-signal: #12A37E;
-  --hf-signal-deep: #0A7B5C;
-  --hf-signal-soft: #E6F6F0;
-  --hf-pressure: #CC7A00;
-  --hf-pressure-deep: #A35F00;
-  --hf-pressure-soft: #FFF4DC;
-  --hf-critical: #DC4A32;
-  --hf-critical-deep: #BF3320;
-  --hf-critical-soft: #FDECE8;
+  --hf-signal: #21B66D;
+  --hf-signal-deep: #067046;
+  --hf-signal-soft: #E3F7ED;
+  --hf-pressure: #D97500;
+  --hf-pressure-deep: #914800;
+  --hf-pressure-soft: #FFF2DF;
+  --hf-critical: #E73A48;
+  --hf-critical-deep: #B41D2F;
+  --hf-critical-soft: #FFEBEE;
   --hf-warning-bg: var(--hf-pressure-soft);
   --hf-danger-bg: var(--hf-critical-soft);
   /* 交互 */
-  --hf-hover: #F1F4F9;
-  --hf-selection: #DCE3FB;
+  --hf-hover: #EBEDF2;
+  --hf-selection: #CFE3FF;
   /* 图表 */
-  --hf-chart-primary: #3451D1;
-  --hf-chart-secondary: #D9731A;
-  --hf-chart-tertiary: #7F8BA1;
-  --hf-upload-ink: #A64C08;
+  --hf-chart-primary: #005CC8;
+  --hf-chart-secondary: #8552D6;
+  --hf-chart-tertiary: #636772;
+  --hf-upload-ink: #7040BE;
   /* 阴影与焦点 */
-  --hf-shadow-1: 0 1px 2px rgba(17, 26, 46, 0.04);
-  --hf-shadow-2: 0 10px 28px -10px rgba(17, 26, 46, 0.14);
+  --hf-shadow-1: 0 2px 4px -2px rgb(18 21 35 / 6%), 0 6px 20px -8px rgb(18 21 35 / 5%);
+  --hf-shadow-2: 0 10px 28px -10px rgba(18, 21, 35, 0.14);
   --hf-shadow-hover: var(--hf-shadow-2);
-  --hf-focus-ring: 0 0 0 3px rgba(52, 81, 209, 0.22);
+  --hf-focus-ring: 0 0 0 3px rgba(0, 102, 222, 0.22);
 }
 
-html[data-theme='dark'] {
+:root[data-theme="dark"] {
   color-scheme: dark;
-  --hf-canvas: #0B0F17;
-  --hf-surface: #121826;
-  --hf-surface-muted: #0F1521;
-  --hf-surface-raised: #182033;
-  --hf-ink: #E9EEF8;
-  --hf-ink-soft: #BAC4D6;
-  --hf-muted: #8C98AF;
-  --hf-subtle: #5F6C85;
-  --hf-line: #232D40;
-  --hf-line-strong: #31405A;
-  --hf-accent: #7B93FF;
-  --hf-accent-hover: #98AAFF;
-  --hf-accent-pressed: #6277E6;
-  --hf-accent-soft: rgba(123, 147, 255, 0.14);
-  --hf-accent-contrast: #0A1030;
+  --bg-grouped: #121214;
+  --bg-cell: #1F1F22;
+  --hf-surface-muted: #19191C;
+  --hf-surface-raised: #2B2B30;
+  --label: #F5F5F7;
+  --hf-ink-soft: #D5D5DE;
+  --label-2: #B0B1BA;
+  --placeholder: #A1A3AF;
+  --hf-line: #34343A;
+  --hf-line-strong: #484850;
+  --fill-2: rgba(118, 118, 128, 0.18);
+  --accent-fill: #0067DA;
+  --accent-text: #78B9FF;
+  --hf-accent-hover: #9ACBFF;
+  --hf-accent-pressed: #539FEB;
+  --hf-accent-soft: rgba(120, 185, 255, 0.14);
+  --hf-accent-contrast: #051833;
   --hf-flow: var(--hf-accent);
-  --hf-signal: #34D3A0;
-  --hf-signal-deep: #5EE0B6;
-  --hf-signal-soft: rgba(52, 211, 160, 0.14);
+  --hf-signal: #35D17C;
+  --hf-signal-deep: #5BD79B;
+  --hf-signal-soft: rgba(53, 209, 124, 0.14);
   --hf-pressure: #F2B14C;
   --hf-pressure-deep: #F5BF6B;
   --hf-pressure-soft: rgba(242, 177, 76, 0.14);
-  --hf-critical: #FF7A66;
-  --hf-critical-deep: #FF8F7D;
-  --hf-critical-soft: rgba(255, 122, 102, 0.14);
+  --hf-critical: #FF6672;
+  --hf-critical-deep: #FF9098;
+  --hf-critical-soft: rgba(255, 102, 114, 0.14);
   --hf-warning-bg: var(--hf-pressure-soft);
   --hf-danger-bg: var(--hf-critical-soft);
-  --hf-hover: #182033;
-  --hf-selection: rgba(123, 147, 255, 0.22);
-  --hf-chart-primary: #7B93FF;
-  --hf-chart-secondary: #F4A261;
-  --hf-chart-tertiary: #8C98AF;
-  --hf-upload-ink: #F4A261;
+  --hf-hover: #2B2B30;
+  --hf-selection: rgba(120, 185, 255, 0.22);
+  --hf-chart-primary: #78B9FF;
+  --hf-chart-secondary: #C5A2FF;
+  --hf-chart-tertiary: #B0B1BA;
+  --hf-upload-ink: #C5A2FF;
   --hf-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --hf-shadow-2: 0 14px 32px -12px rgba(0, 0, 0, 0.6);
   --hf-shadow-hover: var(--hf-shadow-2);
-  --hf-focus-ring: 0 0 0 3px rgba(123, 147, 255, 0.35);
+  --hf-focus-ring: 0 0 0 3px rgba(120, 185, 255, 0.35);
 }
 
-html[data-theme='eye'] {
+:root[data-theme="eye"] {
   color-scheme: light;
-  --hf-canvas: #F2EFE6;
-  --hf-surface: #FAF8F2;
+  --bg-grouped: #F2EFE6;
+  --bg-cell: #FAF8F2;
   --hf-surface-muted: #F0EDE2;
   --hf-surface-raised: #FAF8F2;
-  --hf-ink: #25231D;
+  --label: #25231D;
   --hf-ink-soft: #4A463B;
-  --hf-muted: #6B6655;
-  --hf-subtle: #8A846F;
+  --label-2: #615C4D;
+  --placeholder: #665F4F;
   --hf-line: #E2DDCF;
   --hf-line-strong: #D2CBB8;
-  --hf-accent: #3C5A8C;
+  --accent-fill: #3C5A8C;
+  --accent-text: #3C5A8C;
   --hf-accent-hover: #2F4A75;
   --hf-accent-pressed: #253B5E;
   --hf-accent-soft: #E6EAF2;
@@ -111,7 +122,7 @@ html[data-theme='eye'] {
   --hf-signal-deep: #35694E;
   --hf-signal-soft: #E3EEE6;
   --hf-pressure: #B07A1E;
-  --hf-pressure-deep: #8A5A0C;
+  --hf-pressure-deep: #794D0C;
   --hf-pressure-soft: #F6EBD3;
   --hf-critical: #B5503E;
   --hf-critical-deep: #983E2E;
@@ -122,8 +133,8 @@ html[data-theme='eye'] {
   --hf-selection: #D9E0EC;
   --hf-chart-primary: #3C5A8C;
   --hf-chart-secondary: #B07A1E;
-  --hf-chart-tertiary: #8A846F;
-  --hf-upload-ink: #8A5A0C;
+  --hf-chart-tertiary: #665F4F;
+  --hf-upload-ink: #794D0C;
   --hf-shadow-1: 0 1px 2px rgba(60, 50, 30, 0.05);
   --hf-shadow-2: 0 10px 24px -10px rgba(60, 50, 30, 0.16);
   --hf-shadow-hover: var(--hf-shadow-2);
@@ -435,7 +446,7 @@ body {
 .telemetry-notice--error {
   border-color: color-mix(in srgb, var(--hf-critical) 42%, var(--hf-line));
   background: var(--hf-danger-bg);
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .surface-state,
@@ -457,7 +468,7 @@ body {
 
 .operations-state--error,
 .operation-error {
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 /* Fleet ledger */
@@ -649,7 +660,7 @@ body {
 
 .fleet-pulse__facts button.is-danger,
 .fleet-pulse__facts .is-danger strong {
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .fleet-pulse__facts button span,
@@ -980,21 +991,21 @@ body {
   border-color: rgba(52, 211, 153, 0.6);
   background: rgba(52, 211, 153, 0.08);
   box-shadow: none;
-  color: var(--hf-signal);
+  color: var(--hf-signal-deep);
 }
 
 .node-signal-rail__stage--warn > i {
   border-color: rgba(251, 191, 36, 0.6);
   background: rgba(251, 191, 36, 0.08);
   box-shadow: none;
-  color: var(--hf-pressure);
+  color: var(--hf-pressure-deep);
 }
 
 .node-signal-rail__stage--down > i {
   border-color: rgba(251, 113, 133, 0.6);
   background: rgba(251, 113, 133, 0.08);
   box-shadow: none;
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .node-signal-rail__stage--idle > i {
@@ -1497,7 +1508,7 @@ body {
 }
 
 .operations-summary--danger strong {
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .operations-summary--success strong {
@@ -1623,7 +1634,7 @@ body {
 
 .status-marker--expired,
 .status-marker--error {
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .status-marker--expired > i,
@@ -1646,7 +1657,7 @@ body {
 .operation-summary-text.error,
 .operation-error,
 .assignment-error {
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .sync-state i {
@@ -1783,7 +1794,7 @@ body {
 }
 
 .assignment-adoption {
-  color: var(--hf-pressure);
+  color: var(--hf-pressure-deep);
 }
 
 .assignment-list,
@@ -1944,7 +1955,7 @@ body {
 .detail-reason {
   border-left: 1px solid var(--hf-critical);
   background: var(--hf-danger-bg);
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 /* Operations and secondary tools */
@@ -2541,7 +2552,7 @@ button.fleet-register__cell:focus-visible {
 
 .fleet-register__cell.is-danger > span,
 .fleet-register__cell.is-danger > strong {
-  color: var(--hf-critical);
+  color: var(--hf-critical-deep);
 }
 
 .overview-section-heading {

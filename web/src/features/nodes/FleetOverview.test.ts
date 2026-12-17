@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
-import type { SubscriptionOperationRecord, TrafficReport } from "../../types";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import NodeProbeCard from "./NodeProbeCard.vue";
+import type { NodeRecord, SubscriptionOperationRecord, TrafficReport } from "../../types";
 import FleetOverview from "./FleetOverview.vue";
 
 const report: TrafficReport = {
@@ -44,6 +45,33 @@ const subscription: SubscriptionOperationRecord = {
 };
 
 describe("FleetOverview", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  it("preserves filtered-out slots when reordering and drops stale selections", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: vi.fn() });
+    const nodes = ["West A", "East", "West B"].map((name, i) => ({
+      name, id: `probe-${i}`, provider: "Example", region: "Test", status: "online",
+      public_host: "node.example", adapter_type: "native_hysteria2", cpu_percent: 12,
+      network_rx_bps: 0, network_tx_bps: 0, traffic_used_bytes: 0, traffic_limit_bytes: 0,
+      online_connections: 0, online_users: 0,
+    } as NodeRecord));
+    const wrapper = mount(FleetOverview, {
+      props: { nodes, assets: {}, loading: false, error: "", trends: {}, alerts: [], trafficReport: null, subscriptions: [] },
+    });
+    await wrapper.get('input[aria-label="搜索节点"]').setValue("West");
+    const cards = wrapper.findAllComponents(NodeProbeCard);
+    expect(cards).toHaveLength(2);
+    cards[1].vm.$emit("move", -1);
+    await wrapper.get('input[aria-label="搜索节点"]').setValue("");
+    expect(wrapper.findAll("h3").map((h) => h.text())).toEqual(["West B", "East", "West A"]);
+    wrapper.getComponent(NodeProbeCard).vm.$emit("check", true);
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain("批量操作 (1)");
+    expect(wrapper.emitted("select")).toBeUndefined();
+    await wrapper.setProps({ nodes: nodes.slice(0, 2) });
+    expect(wrapper.text()).not.toContain("批量操作");
+    wrapper.unmount();
+  });
+
   it("renders the report comparison and subscription health row", async () => {
     const wrapper = mount(FleetOverview, {
       props: {

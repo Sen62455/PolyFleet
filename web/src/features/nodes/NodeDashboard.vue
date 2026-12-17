@@ -4,8 +4,10 @@ import SurfaceState from "../../components/SurfaceState.vue";
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import {
   Bell,
+  CircleCheck,
+  Clock3,
+  TriangleAlert,
 	ChevronDown,
-	Menu as MenuIcon,
   Plus,
   RefreshCw,
   Search,
@@ -31,9 +33,11 @@ import {
 } from "naive-ui";
 import { api, APIError } from "../../api";
 import ColorModePicker from "../../components/ColorModePicker.vue";
+import MobileNavigation from "../../components/MobileNavigation.vue";
 import ConsoleNavigation from "../../components/ConsoleNavigation.vue";
+import StatCard from "../../components/StatCard.vue";
 import QuickSwitcher from "../../components/QuickSwitcher.vue";
-import { consolePages, dashboardHash, parseDashboardHash, type DashboardRoute, type DashboardView, type PageView } from "../../lib/navigation";
+import { dashboardHash, parseDashboardHash, type DashboardRoute, type DashboardView, type PageView } from "../../lib/navigation";
 import { issueCount } from "../../lib/format";
 import type {
   AlertRecord,
@@ -82,6 +86,8 @@ const dialog = useDialog();
 const nodes = ref<NodeRecord[]>([]);
 const exitProxies = ref<ExitProxyRecord[]>([]);
 const nodeTrends = ref<Record<string, NodeMetricSeries>>({});
+const trendRefreshMs = 5 * 60_000;
+let lastTrendRequest = 0;
 const nodeAssets = ref<NodeAssetRecord[]>([]);
 const overviewTrafficReport = ref<TrafficReport | null>(null);
 const overviewSubscriptions = ref<SubscriptionOperationRecord[]>([]);
@@ -136,8 +142,7 @@ const pendingCount = computed(() => nodes.value.filter((node) => node.status ===
 const issues = computed(() => issueCount(nodes.value));
 const detailNode = computed(() => nodes.value.find((node) => node.id === detailNodeID.value) ?? null);
 const assetByNode = computed(() => Object.fromEntries(nodeAssets.value.map((asset) => [asset.node_id, asset])));
-const pageTitle = computed(() => consolePages.find((page) => page.key === activeView.value)?.label ?? "节点详情");
-const pageGroup = computed(() => consolePages.find((page) => page.key === activeView.value)?.group ?? "监控");
+const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K";
 const headerStatus = computed(() => {
   return loadError.value ? "同步失败" : !lastSyncedAt.value ? "等待数据" : issues.value ? `${issues.value} 台节点需关注` : nodes.value.length ? "系统正常" : "等待节点";
 });
@@ -178,7 +183,7 @@ async function loadNodes(silent = false) {
     lastSyncedAt.value = Date.now();
     updateFreshness();
     selectedNodeIDs.value = selectedNodeIDs.value.filter((id) => nextNodes.some((node) => node.id === id));
-    if (!silent || Object.keys(nodeTrends.value).length === 0) {
+    if (!silent || (activeView.value === "overview" && Date.now() - lastTrendRequest >= trendRefreshMs)) {
       void loadNodeTrends(nodes.value);
     }
     if (!silent) void loadOverviewOperations();
@@ -195,10 +200,11 @@ async function loadNodes(silent = false) {
 }
 
 async function loadNodeTrends(currentNodes = nodes.value) {
+  lastTrendRequest = Date.now();
   const results = await Promise.allSettled(
     currentNodes.map(async (node) => [node.id, await api.getNodeMetrics(node.id, "6h")] as const),
   );
-  const next = { ...nodeTrends.value };
+  const next: Record<string, NodeMetricSeries> = {};
   for (const result of results) {
     if (result.status === "fulfilled") next[result.value[0]] = result.value[1];
   }
@@ -294,7 +300,7 @@ function openMobileNavigation() {
 }
 
 function focusMobileNavigation() {
-	document.querySelector<HTMLButtonElement>(".console-mobile-drawer .console-nav__item")?.focus();
+	document.querySelector<HTMLButtonElement>(".console-mobile-drawer .console-nav__item.is-active")?.focus();
 }
 
 function openAlerts() {
@@ -513,7 +519,7 @@ onBeforeUnmount(() => {
     <n-layout has-sider class="console-shell">
       <n-layout-sider
         class="console-sidebar"
-        :width="232"
+        :width="218"
         :collapsed-width="72"
         :collapsed="sidebarCollapsed"
         :show-trigger="false"
@@ -528,29 +534,21 @@ onBeforeUnmount(() => {
       </n-layout-sider>
 
       <n-layout class="console-stage">
-        <n-layout-header class="console-header" bordered>
+        <n-layout-header class="console-header" :class="{ 'console-header--page': activeView !== 'overview' }">
           <div class="console-header__identity">
-            <n-button
-              quaternary
-              circle
-              class="console-header__menu"
-              aria-label="打开导航"
-              @click="openMobileNavigation"
-            >
-              <template #icon><n-icon><menu-icon /></n-icon></template>
-            </n-button>
-            <div class="console-header__title"><span>{{ pageGroup }}</span><b>/</b><h1>{{ pageTitle }}</h1></div>
-          </div>
-
-          <div class="console-header__actions">
-            <hint-tooltip trigger="hover" :disabled="quickSwitcherOpen"><template #trigger>
-              <n-button quaternary class="console-quick-search" aria-label="快速跳转" @click="openQuickSwitcher"><template #icon><n-icon><search /></n-icon></template><span>搜索节点、用户…</span><kbd>Ctrl / ⌘ K</kbd></n-button>
-            </template>快速跳转 · Ctrl / ⌘ K</hint-tooltip>
+            <h1 v-if="activeView === 'overview'">总览</h1>
+            <img v-else class="toolbar-brand" src="/favicon.svg" alt="PolyFleet" width="32" height="32" />
             <span class="console-header__live" :class="{ 'is-warning': issues > 0 || !!loadError }">
               <i />
               <span>{{ headerStatus }}</span>
               <hint-tooltip><template #trigger><time tabindex="0" :datetime="lastSyncedAt ? new Date(lastSyncedAt).toISOString() : undefined" :aria-label="`${syncFreshness}，最近成功同步：${syncTimestamp}`">{{ syncFreshness }}</time></template>最近成功同步：{{ syncTimestamp }}</hint-tooltip>
             </span>
+          </div>
+
+          <div class="console-header__actions">
+            <hint-tooltip trigger="hover" :disabled="quickSwitcherOpen"><template #trigger>
+              <n-button quaternary class="console-quick-search" aria-label="快速跳转" @click="openQuickSwitcher"><template #icon><n-icon><search /></n-icon></template><span>搜索节点、用户…</span><kbd>{{ searchShortcut }}</kbd></n-button>
+            </template>快速跳转 · {{ searchShortcut }}</hint-tooltip>
             <hint-tooltip trigger="hover">
               <template #trigger>
                 <n-button quaternary circle aria-label="刷新当前数据" :loading="refreshing" @click="refreshDashboard">
@@ -578,7 +576,7 @@ onBeforeUnmount(() => {
             <n-dropdown trigger="click" :options="accountOptions" @select="handleAccountAction">
               <button class="console-header__account" type="button" aria-label="打开账户菜单">
                 <n-avatar round :size="32">{{ props.session.admin.username.slice(0, 1).toUpperCase() }}</n-avatar>
-                <span><strong>{{ props.session.admin.username }}</strong><small>Administrator</small></span>
+                <span><strong>{{ props.session.admin.username }}</strong></span>
                 <chevron-down :size="14" aria-hidden="true" />
               </button>
             </n-dropdown>
@@ -608,7 +606,7 @@ onBeforeUnmount(() => {
           <main v-else-if="activeView === 'nodes'" id="nodes" class="workspace">
             <div class="page-heading page-heading--console">
               <div>
-                <h2>节点目录</h2>
+                <h1>节点目录</h1>
                 <p>{{ onlineCount }} / {{ nodes.length }} 台主机正在响应</p>
               </div>
               <div class="page-heading__actions">
@@ -627,11 +625,19 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <section v-if="!loading" class="fleet-summary" aria-label="节点摘要">
-              <div class="fleet-summary__item"><span>全部节点</span><strong>{{ nodes.length }}</strong></div>
-              <div class="fleet-summary__item fleet-summary__item--healthy"><span>在线</span><strong>{{ onlineCount }}</strong></div>
-              <div class="fleet-summary__item fleet-summary__item--warning"><span>待连接</span><strong>{{ pendingCount }}</strong></div>
-              <div class="fleet-summary__item fleet-summary__item--danger"><span>需关注</span><strong>{{ issues }}</strong></div>
+            <section v-if="!loading" class="stat-grid" aria-label="节点摘要">
+              <stat-card label="全部节点">
+                <template #icon><server :size="18" /></template>{{ nodes.length }}
+              </stat-card>
+              <stat-card label="在线" tone="signal">
+                <template #icon><circle-check :size="18" /></template>{{ onlineCount }}
+              </stat-card>
+              <stat-card label="待连接" tone="pressure" :muted="!pendingCount">
+                <template #icon><clock3 :size="18" /></template>{{ pendingCount }}
+              </stat-card>
+              <stat-card label="需关注" tone="critical" :muted="!issues">
+                <template #icon><triangle-alert :size="18" /></template>{{ issues }}
+              </stat-card>
             </section>
 
             <surface-state v-if="loadError" kind="error" :hint="loadError" :busy="refreshing" @action="loadNodes()" />
@@ -735,18 +741,24 @@ onBeforeUnmount(() => {
             </div>
           </main>
         </n-layout-content>
+        <mobile-navigation
+          :active-view="activeView"
+          :expanded="mobileNavigationOpen"
+          @navigate="navigate"
+          @more="openMobileNavigation"
+        />
       </n-layout>
     </n-layout>
 
     <n-drawer
       v-model:show="mobileNavigationOpen"
       placement="left"
-      :width="280"
+      width="min(320px, 92vw)"
       :auto-focus="false"
       class="console-mobile-drawer"
       @after-enter="focusMobileNavigation"
     >
-      <n-drawer-content body-content-style="padding: 0;">
+      <n-drawer-content closable title="全部页面" body-content-style="padding: 0;">
         <console-navigation
           mobile
           :active-view="activeView"
